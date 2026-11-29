@@ -1,5 +1,7 @@
 // 보호자 폰 앱 화면 그리기. 계산은 logic.js, 흐름은 main.js 가 맡는다.
 // 표현 원칙(docs/guardian-app.md 6-12): "활동 기록"만, 점수·판정 없이, 안 한 날은 빈칸.
+// 모양은 2026-11-29 대시보드 목업(회차 화면 한 화면, 활동은 눌러서 자세히, 첫 화면은 대화거리 + 탭)을 따른다.
+// 한 화면에 같은 정보를 두 번 쓰지 않는다.
 
 import {
   compareMonth,
@@ -7,27 +9,31 @@ import {
   daysInMonth,
   monthText,
   timeText,
-  courseSummaryText,
   orderedActivities,
-  barSegments,
-  chartMax,
-  activityView,
+  courseInfo,
+  cheerText,
   radarData,
   recordText,
-  monthlyDays,
-  activityCounts,
+  activityColumns,
+  homeIdea,
+  findRoutine,
+  routineSizeText,
+  POSE_SHORT,
+  talkTopic,
+  favorites,
+  rhythm,
   reactionByDate,
   reactionText,
   shortDate,
   REACTION_NOTE,
-  SEGMENT_LABEL,
+  josa,
 } from './logic.js';
 import { CATALOG, findProgramInfo } from '../../dashboard/catalog.js';
+import poses from '../../data/poses.json';
 
 /** 코스 순서 (손운동 → 가위바위보 → 숫자 기억 → 색깔손) */
 const PROGRAMS = CATALOG.map((p) => p.id);
 
-/** 작은 요소 만들기 도우미: h('p', { class: 'x', onClick }, '글자', 자식요소) */
 function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
   for (const [key, value] of Object.entries(attrs)) {
@@ -188,91 +194,182 @@ export function renderHome(root, props) {
       notice ? h('p', { class: 'banner ok', role: 'status' }, notice) : null,
       statusBlock({ status, onReload }),
       calendar(props),
-      demo || status === 'ok' ? moreSection(props) : null,
+      demo || status === 'ok' ? homeExtras(props) : null,
       loadedAt && !demo ? h('p', { class: 'loaded-at' }, `${timeText(loadedAt)}에 불러왔어요`) : null,
     ),
   );
 }
 
-// ---- 모아 보기 (6-11 A·B, 6-3 A: 달력 아래로 이어서) ----
 
-/** 가로 막대 (목업 hbars): rows = [{ label, value, color }] */
-function hbars(rows, unit, title) {
-  const max = Math.max(1, ...rows.map((r) => r.value));
-  const W = 340;
-  const rowH = 34;
-  const L = 92;
-  const R = 52;
-  const H = rows.length * rowH + 4;
-  const marks = rows.map((r, i) => {
-    const y = i * rowH + 4;
-    const w = ((W - L - R) * r.value) / max;
-    return [
-      svg('text', { x: 0, y: y + 19, class: 't-lab' }, r.label),
-      svg('rect', { x: L, y: y + 5, width: Math.max(w, 2), height: 20, rx: 4, style: `fill:${r.color}` }),
-      svg('text', { x: L + w + 8, y: y + 21, class: 't-val' }, `${r.value}${unit}`),
-    ];
-  });
-  return svg('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'img', 'aria-label': `${title}: ${rows.map((r) => `${r.label} ${r.value}${unit}`).join(', ')}` }, marks);
+// ---- 첫 화면 아래: 오늘의 대화거리 + 탭 (좋아하시는 활동 / 반응 시간 / 참여 리듬) ----
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/** SVG 요소 만들기 */
+function svg(tag, attrs = {}, ...children) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined) el.setAttribute(k, v);
+  for (const c of children.flat(Infinity)) if (c !== null && c !== undefined && c !== false) el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  return el;
 }
 
-/** 꺾은선 (목업 lineSVG, 목표선·정상선 없음): points = [{ date, ms }] */
-function lineChart(points, title) {
+/** 활동 정보: 이름·알약 글자(catalog.js)와 색(STEP 번호) */
+function programInfo(id) {
+  const info = findProgramInfo(id);
+  return { name: info?.name ?? '활동', tag: info?.tag ?? '', color: info ? `s${info.step}` : 's1' };
+}
+
+const nameOf = (id) => programInfo(id).name;
+
+/** 오늘의 대화거리: 오늘 전 최근 회차 2개를 함께 보고 하나 */
+function talkCard({ summaries, today, routines }) {
+  const t = talkTopic(summaries, today, routines, nameOf);
+  if (!t) return null;
+  return h(
+    'section',
+    { class: 'card talk' },
+    h('div', { class: 'card-head' }, h('h2', {}, '오늘의 대화거리'), h('span', { class: 'sub-note' }, `${t.source} 기록에서`)),
+    h('p', { class: 'talk-text' }, t.text),
+  );
+}
+
+/** 꺾은선 (반응 시간): 점에 손을 대면 날짜·초. 세로축 글자에 단위 "(초)" */
+function lineChart(points, color, title) {
   const W = 340;
-  const H = 200;
-  const m = { l: 44, r: 16, t: 24, b: 32 };
+  const H = 150;
+  const m = { l: 62, r: 14, t: 18, b: 26 };
   const secs = points.map((p) => p.ms / 1000);
   const min = Math.max(0, Math.floor(Math.min(...secs) * 2) / 2 - 0.5);
   const max = Math.ceil(Math.max(...secs) * 2) / 2 + 0.5;
   const y = (v) => m.t + (H - m.t - m.b) * (1 - (v - min) / (max - min));
   const x = (i) => m.l + ((W - m.l - m.r) * i) / Math.max(points.length - 1, 1);
-  const grid = [min, (min + max) / 2, max].map((t) => [
-    svg('line', { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), class: 'grid-line' }),
-    svg('text', { x: m.l - 6, y: y(t) + 5, 'text-anchor': 'end', class: 't-axis' }, `${t.toFixed(1)}`),
-  ]);
-  const line = svg('polyline', { points: secs.map((v, i) => `${x(i)},${y(v)}`).join(' '), class: 'trend-line' });
   const last = points.length - 1;
-  const dots = secs.map((v, i) => svg('circle', { cx: x(i), cy: y(v), r: i === last ? 5 : 3.5, class: i === last ? 'trend-dot last' : 'trend-dot' }));
-  // 날짜 글자는 처음과 마지막만 (폰 폭에 다 들어가지 않는다. 전체는 aria-label 에)
-  const dates = [0, last].filter((i, k, arr) => arr.indexOf(i) === k).map((i) =>
-    svg('text', { x: x(i), y: H - m.b + 22, 'text-anchor': i === 0 && last > 0 ? 'start' : 'end', class: 't-axis' }, shortDate(points[i].date)),
+  const fg = `var(--${color}-fg)`;
+
+  const tip = h('span', { class: 'tip', hidden: true });
+  const show = (i) => {
+    tip.hidden = false;
+    tip.textContent = `${shortDate(points[i].date)} · ${reactionText(points[i].ms)}`;
+    tip.style.left = `${(x(i) / W) * 100}%`;
+    tip.style.top = `${(y(secs[i]) / H) * 100}%`;
+  };
+  const hide = () => (tip.hidden = true);
+
+  const hits = secs.map((v, i) => {
+    const r = svg('rect', { x: x(i) - 18, y: 0, width: 36, height: H, class: 'hit', tabindex: '0', 'aria-label': `${shortDate(points[i].date)} ${reactionText(points[i].ms)}` });
+    r.addEventListener('mouseenter', () => show(i));
+    r.addEventListener('focus', () => show(i));
+    r.addEventListener('click', () => show(i));
+    r.addEventListener('mouseleave', hide);
+    r.addEventListener('blur', hide);
+    return r;
+  });
+  const chart = svg(
+    'svg',
+    { viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'img', 'aria-label': `${title}: ${points.map((p) => `${shortDate(p.date)} ${reactionText(p.ms)}`).join(', ')}` },
+    [min, max].map((t) => [
+      svg('line', { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), class: 'grid-line' }),
+      svg('text', { x: m.l - 6, y: y(t) + 5, 'text-anchor': 'end', class: 't-axis' }, `${t.toFixed(1)}(초)`),
+    ]),
+    svg('polyline', { points: secs.map((v, i) => `${x(i)},${y(v)}`).join(' '), class: 'trend-line', style: `stroke:${fg}` }),
+    secs.map((v, i) => svg('circle', { cx: x(i), cy: y(v), r: i === last ? 6 : 4, class: 'trend-dot', style: `stroke:${fg};fill:${i === last ? fg : 'var(--surface)'}` })),
+    [0, last]
+      .filter((i, k, arr) => arr.indexOf(i) === k)
+      .map((i) => svg('text', { x: x(i), y: H - 4, 'text-anchor': i === 0 && last > 0 ? 'start' : 'end', class: 't-axis' }, shortDate(points[i].date))),
+    hits,
   );
-  const lastText = svg('text', { x: x(last) - 8, y: y(secs[last]) - 12, 'text-anchor': 'end', class: 't-val' }, reactionText(points[last].ms));
-  const label = points.map((p) => `${shortDate(p.date)} ${reactionText(p.ms)}`).join(', ');
-  return svg('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'img', 'aria-label': `${title}: ${label}` }, grid, line, dots, dates, lastText);
+  return h('div', { class: 'trend' }, chart, tip);
 }
 
-/** 모아 보기 카드 2개: A 참여(달마다 함께한 날, 활동별 함께한 횟수), B 반응 시간 변화 */
-function moreSection({ summaries, counts, month, trendProgram, onTrend }) {
-  if (!summaries.length) return null;
-  const months = monthlyDays(counts, month);
-  const acts = activityCounts(summaries, month, PROGRAMS);
-  const partCard = h(
-    'section',
-    { class: 'card' },
-    h('h2', {}, '달마다 함께한 날'),
-    hbars(months.map((r) => ({ label: r.label, value: r.days, color: 'var(--s1-fg)' })), '일', '달마다 함께한 날'),
-    h('h2', {}, `${month.month}월 활동별 함께한 횟수`),
-    hbars(acts.map((r) => ({ label: programInfo(r.program).name, value: r.count, color: `var(--${programInfo(r.program).color}-fg)` })), '번', '활동별 함께한 횟수'),
+/** 탭 블록: 좋아하시는 활동 / 반응 시간 / 참여 리듬 (늘 하나가 열려 있다) */
+function insightTabs({ summaries, today, insTab, onInsTab, trendProgram, onTrend }) {
+  const tabsDef = [
+    ['fav', '좋아하시는 활동'],
+    ['trend', '반응 시간'],
+    ['rhythm', '참여 리듬'],
+  ];
+  const cur = tabsDef.some(([id]) => id === insTab) ? insTab : 'fav';
+  const tabs = h(
+    'div',
+    { class: 'seg', role: 'tablist', 'aria-label': '함께 보면 좋은 것' },
+    tabsDef.map(([id, label]) =>
+      h('button', { type: 'button', role: 'tab', class: 'seg-btn', id: `ins-${id}`, 'aria-selected': String(cur === id), 'aria-controls': 'ins-panel', onClick: () => onInsTab(id) }, label),
+    ),
   );
 
-  const points = reactionByDate(summaries, trendProgram);
-  const trendCard = h(
-    'section',
-    { class: 'card' },
-    h('h2', {}, '반응 시간 변화'),
-    h(
-      'div',
-      { class: 'chips', role: 'group', 'aria-label': '활동 고르기' },
-      PROGRAMS.map((id) =>
-        h('button', { type: 'button', class: 'chip', 'aria-pressed': String(id === trendProgram), onClick: () => onTrend(id) }, programInfo(id).name),
+  let body;
+  if (cur === 'fav') {
+    const f = favorites(summaries, today, PROGRAMS);
+    const top = f.again[0];
+    const most = Math.max(1, ...f.counts.map((c) => c.count));
+    body = [
+      h('p', { class: 'sub-note' }, '최근 한 달'),
+      h(
+        'p',
+        { class: 'ins-line' },
+        top ? `${nameOf(top.program)}${josa(nameOf(top.program), '을', '를')} 스스로 한 번 더 하신 날이 ${top.days}번 있어요. 좋아하시는 활동일 수 있어요.` : '"한 번 더 하기"를 고르시면 여기에 보여 드려요.',
       ),
-    ),
-    h('p', { class: 'chart-cap' }, '세로: 평균 반응 시간 (초)'),
-    points.length ? lineChart(points, `${programInfo(trendProgram).name} 반응 시간 변화`) : h('p', { class: 'sub' }, '이 활동의 반응 시간 기록이 아직 없어요.'),
-    h('p', { class: 'sub' }, `날마다 평균이에요 (최근 ${points.length || 0}일). ${REACTION_NOTE[trendProgram] ?? ''} 활동마다 재는 방법이 달라 활동끼리 견주지 않아요.`),
-  );
-  return [h('h2', { class: 'section-title' }, '모아 보기'), partCard, trendCard];
+      h(
+        'div',
+        { class: 'hbars', role: 'list', 'aria-label': '최근 한 달 활동별 한 횟수' },
+        h('p', { class: 'sub-note' }, '활동별 한 횟수 ("한 번 더 하기" 포함)'),
+        f.counts.map((c) => {
+          const info = programInfo(c.program);
+          return h(
+            'div',
+            { class: 'hbar', role: 'listitem' },
+            h('span', { class: 'hb-name' }, info.name),
+            h('span', { class: 'hb-track' }, h('i', { style: `width:${(100 * c.count) / most}%;background:var(--${info.color}-fg)` })),
+            h('b', {}, `${c.count}번`),
+          );
+        }),
+      ),
+    ];
+  } else if (cur === 'trend') {
+    const tp = PROGRAMS.includes(trendProgram) ? trendProgram : PROGRAMS[0];
+    const info = programInfo(tp);
+    const points = reactionByDate(summaries, tp);
+    body = [
+      h(
+        'div',
+        { class: 'chips', role: 'group', 'aria-label': '활동 고르기' },
+        PROGRAMS.map((id) => {
+          const pi = programInfo(id);
+          return h('button', { type: 'button', class: `chip ${pi.color}`, 'aria-pressed': String(id === tp), onClick: () => onTrend(id) }, pi.name);
+        }),
+      ),
+      points.length
+        ? [h('p', { class: 'sub-note' }, `평균 반응 시간 (최근 ${points.length}일)`), lineChart(points, info.color, `${info.name} 평균 반응 시간`), h('p', { class: 'sub-note' }, REACTION_NOTE[tp] ?? '')]
+        : h('p', { class: 'ins-line' }, '이 활동의 반응 시간 기록이 아직 없어요.'),
+    ];
+  } else {
+    const r = rhythm(summaries, today);
+    const most = Math.max(1, ...r.byDow);
+    body = [
+      h('p', { class: 'sub-note' }, '최근 8주 · 요일별 함께한 횟수'),
+      r.top.length ? h('p', { class: 'ins-line' }, `주로 ${r.top.join('·')}요일 ${r.when}에 함께하세요.`) : h('p', { class: 'ins-line' }, '최근 8주 기록이 아직 없어요.'),
+      h(
+        'div',
+        { class: 'dows', role: 'img', 'aria-label': `요일별 함께한 횟수: ${r.byDow.map((n, i) => `${DOW[i]} ${n}번`).join(', ')}` },
+        r.byDow.map((n, i) =>
+          h(
+            'div',
+            { class: 'dow-col' },
+            h('span', { class: 'dow-wrap' }, h('i', { class: `dow-bar${n && n === Math.max(...r.byDow) ? ' top' : ''}`, style: `height:${(100 * n) / most}%` })),
+            h('span', { class: `dow-lab${i === 0 ? ' sun' : ''}` }, DOW[i]),
+          ),
+        ),
+      ),
+      r.avgMinutes ? h('p', { class: 'sub-note' }, `한 번에 평균 ${r.avgMinutes}분이에요. 통화나 방문 시간을 정할 때 참고해 보세요.`) : null,
+    ];
+  }
+  return h('section', { class: 'card ins' }, tabs, h('div', { class: 'ins-panel', id: 'ins-panel', role: 'tabpanel', 'aria-labelledby': `ins-${cur}` }, body));
+}
+
+/** 달력 아래: 오늘의 대화거리 + 탭 블록 (기록이 있을 때만) */
+function homeExtras(props) {
+  if (!props.summaries.length) return null;
+  return [talkCard(props), insightTabs(props)];
 }
 
 // ---- 설정 ----
@@ -312,226 +409,208 @@ export function renderSettings(root, { conn, codeText, saved, onSaveName, onDisc
   );
 }
 
-// ---- 회차 화면 (6-4 ~ 6-10) ----
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
+// ---- 회차 화면 (2026-11-29 대시보드 목업) ----
+// 첫 화면: 회차 정보 → 응원 문구 → 방사형 (활동 이름을 누르면 그 활동 화면)
+// 활동 화면: 활동 칩 → 제목 → 막대 + 숫자 칸 → (손운동) 루틴 탭 → 함께 해 볼 거리. 회차 정보·응원 문구·회차 탭은 숨긴다
 
-/** SVG 요소 만들기 */
-function svg(tag, attrs = {}, ...children) {
-  const el = document.createElementNS(SVG_NS, tag);
-  for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined) el.setAttribute(k, v);
-  // 목록 안의 목록도 끝까지 펼친다 (막대 하나 = 칸 여러 개 + 글자)
-  for (const c of children.flat(Infinity)) if (c !== null && c !== undefined && c !== false) el.append(c instanceof Node ? c : document.createTextNode(String(c)));
-  return el;
-}
+const POSE_CODE = Object.fromEntries(poses.map((p) => [p.name, p.code]));
 
-/** 활동 정보: 이름·소개·알약 글자(catalog.js)와 색(STEP 번호) */
-function programInfo(id) {
-  const info = findProgramInfo(id);
-  return { name: info?.name ?? '활동', desc: info?.desc ?? '', tag: info?.tag ?? '', color: info ? `s${info.step}` : 's1' };
-}
-
-let patternSeq = 0;
-
-/**
- * 칸 모양: 색만으로 나누지 않게 무늬를 다르게 한다 (6-8, 6-12, 목업과 같음)
- *   완료·따라 함 = 꽉 찬 색 / 함께 확인·완료 외 = 옅은 색 + 테두리 / 건너뜀 = 회색 점
- */
-function segmentShape(key, color, ids, box) {
-  const fg = `var(--${color}-fg)`;
-  const bg = `var(--${color}-bg)`;
-  const { x, y, w, hgt } = box;
-  if (key === 'first' || key === 'done') return [svg('rect', { x, y, width: w, height: hgt, style: `fill:${fg}` })];
-  if (key === 'second')
-    return [
-      svg('rect', { x, y, width: w, height: hgt, style: `fill:${fg}` }),
-      svg('rect', { x, y, width: w, height: hgt, fill: `url(#${ids.stripe})` }),
-    ];
-  if (key === 'shown' || key === 'rest')
-    return [svg('rect', { x: x + 1, y: y + 1, width: w - 2, height: Math.max(0, hgt - 2), style: `fill:${bg};stroke:${fg};stroke-width:2` })];
-  return [
-    svg('rect', { x, y, width: w, height: hgt, style: 'fill:var(--chip)' }),
-    svg('rect', { x, y, width: w, height: hgt, fill: `url(#${ids.dots})` }),
-  ];
-}
-
-function patternDefs(ids) {
-  return svg(
-    'defs',
-    {},
-    svg(
-      'pattern',
-      { id: ids.stripe, width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' },
-      svg('line', { x1: 0, y1: 0, x2: 0, y2: 7, style: 'stroke:var(--surface);stroke-width:3' }),
+/** 회차 정보 칸: 시작 시간, 걸린 시간, (있을 때만) 난이도·진행 속도. 이름은 노션 태그처럼 연한 무채색 둥근 바탕 */
+function infoCard(course) {
+  return h(
+    'section',
+    { class: 'card info' },
+    h(
+      'dl',
+      { class: 'info-grid' },
+      courseInfo(course).map((r) => h('div', { class: 'kv' }, h('dt', { class: 'k' }, r.label), h('dd', {}, r.value))),
     ),
-    svg('pattern', { id: ids.dots, width: 7, height: 7, patternUnits: 'userSpaceOnUse' }, svg('circle', { cx: 3.5, cy: 3.5, r: 1.5, style: 'fill:var(--muted)' })),
+    course.finished ? null : h('span', { class: 'badge' }, '중간에 마침'),
   );
 }
 
-/** 범례 칸 그림 (작은 네모) */
-function swatch(key, ids) {
-  return svg('svg', { width: 20, height: 20, viewBox: '0 0 20 20', 'aria-hidden': 'true' }, patternDefs(ids), segmentShape(key, 'legend', ids, { x: 0, y: 0, w: 20, hgt: 20 }));
+/** 응원 문구 블록 */
+function cheerCard(course) {
+  const c = cheerText(course, nameOf);
+  return h(
+    'section',
+    { class: 'card cheer' },
+    h('p', { class: 'cheer-title' }, c.title),
+    c.fact ? h('p', { class: 'cheer-fact' }, c.fact) : null,
+    c.close ? h('p', { class: 'cheer-close' }, c.close) : null,
+  );
 }
 
-/** ② 활동별 쌓은 세로 막대. 가로 = 활동(코스 순서), 세로 = 문제·동작 수 */
-function stackedChart(acts) {
-  patternSeq += 1;
-  const ids = { stripe: `pat-stripe-${patternSeq}`, dots: `pat-dots-${patternSeq}` };
+/**
+ * 방사형 (6-9 B): 축 = 활동 4개, 끝값 5 (손운동은 5칸으로 환산, logic.js toFive).
+ * 활동 이름은 HTML 버튼(박스)이고 누르면 그 활동 화면. 기록 글자는 박스 아래
+ */
+function radarCard(acts, onOpen) {
+  const { values, max } = radarData(acts);
   const W = 340;
-  const H = 220;
-  const m = { l: 26, r: 2, t: 28, b: 10 }; // 바꾸면 phone.css .chart-names 여백도 같이
-  const max = chartMax(acts);
-  const y = (v) => m.t + (H - m.t - m.b) * (1 - v / max);
-  const col = (W - m.l - m.r) / Math.max(1, acts.length);
-  const bw = 40;
-
-  const grid = [0, max / 2, max].map((t) => [
-    svg('line', { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), class: 'grid-line' }),
-    svg('text', { x: m.l - 8, y: y(t) + 5, 'text-anchor': 'end', class: 't-axis' }, t),
-  ]);
-
-  const marks = acts.map((a, i) => {
-    const color = programInfo(a.program).color;
-    const cx = m.l + col * i + col / 2;
-    const segs = barSegments(a);
-    if (!segs.length) return svg('text', { x: cx, y: y(0) - 8, 'text-anchor': 'middle', class: 't-axis' }, '–');
-    let acc = 0;
-    const parts = segs.map((sgm) => {
-      const top = y(acc + sgm.value);
-      const hgt = y(acc) - top;
-      acc += sgm.value;
-      return [
-        ...segmentShape(sgm.key, color, ids, { x: cx - bw / 2, y: top, w: bw, hgt }),
-        hgt >= 18 ? svg('text', { x: cx + bw / 2 + 4, y: top + hgt / 2 + 5, class: 't-seg' }, sgm.value) : null,
-      ];
-    });
-    // 막대 위 "15 / 16" 같은 분수 글자는 점수처럼 읽혀서 두지 않는다 (PR #152 리뷰). 개수는 칸 옆 숫자와 ③ 카드에
-    return parts;
-  });
-
-  const label = acts
-    .map((a) => `${programInfo(a.program).name} ${barSegments(a).map((x) => `${x.label} ${x.value}`).join(', ') || '없음'}`)
-    .join('; ');
+  const H = 290;
+  const cx = W / 2;
+  const cy = H / 2;
+  const R = 58; // 옆 이름 버튼(카드 양 끝에 붙임)과 겹치지 않는 크기
+  const ang = acts.map((_, i) => ((-90 + (360 / acts.length) * i) * Math.PI) / 180);
+  const pt = (r, i) => [cx + r * Math.cos(ang[i]), cy + r * Math.sin(ang[i])];
+  const ring = (f) => ang.map((_, i) => pt(R * f, i).join(',')).join(' ');
   const chart = svg(
     'svg',
-    { viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'img', 'aria-label': `활동별 기록 막대: ${label}` },
-    patternDefs(ids),
-    grid,
-    marks,
+    { viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'img', 'aria-label': `활동별 완료 수: ${acts.map((a) => `${nameOf(a.program)} ${recordText(a).short}`).join(', ')}` },
+    Array.from({ length: max }, (_, k) => svg('polygon', { points: ring((k + 1) / max), class: 'radar-ring' })),
+    ang.map((_, i) => {
+      const [x, y] = pt(R, i);
+      return svg('line', { x1: cx, y1: cy, x2: x, y2: y, class: 'radar-ring' });
+    }),
+    svg('polygon', { points: values.map((v, i) => pt((R * v) / max, i).join(',')).join(' '), class: 'radar-shape' }),
+    values.map((v, i) => {
+      const [x, y] = pt((R * v) / max, i);
+      return svg('circle', { cx: x, cy: y, r: 6, class: 'radar-dot', style: `fill:var(--${programInfo(acts[i].program).color}-fg)` });
+    }),
   );
-
-  // 활동 이름은 SVG 밖 글자로 (16px, 길면 줄바꿈)
-  const names = h(
-    'div',
-    { class: 'chart-names', style: `grid-template-columns: repeat(${acts.length}, minmax(0, 1fr))`, 'aria-hidden': 'true' },
-    acts.map((a) =>
-      h('span', {}, programInfo(a.program).name, a.status === 'played' ? null : h('small', {}, a.status === 'skipped' ? '건너뜀' : '하지 않음')),
-    ),
+  const labels = acts.map((a, i) => {
+    const info = programInfo(a.program);
+    const [x, y] = pt(R + 16, i);
+    const cos = Math.cos(ang[i]);
+    const sin = Math.sin(ang[i]);
+    // 위·아래 이름은 꼭짓점 위·아래 가운데, 옆 이름은 카드 끝에 붙인다 (폰 폭에서 밖으로 나가지 않게)
+    const top = `top:${(y / H) * 100}%`;
+    const place =
+      Math.abs(cos) < 0.3
+        ? `left:${(x / W) * 100}%;${top};transform:${sin < 0 ? 'translate(-50%,-100%)' : 'translate(-50%,0)'}`
+        : `${cos > 0 ? 'right' : 'left'}:0;${top};transform:translateY(-50%)`;
+    const off = a.status !== 'played';
+    const record = recordText(a);
+    const name = off
+      ? h('span', { class: 'r-name off' }, info.name)
+      : h('button', { type: 'button', class: `r-name ${info.color}`, 'aria-label': `${info.name}, ${record.long}, 자세히 보기`, onClick: () => onOpen(a.program) }, `${info.name} ›`);
+    return h('div', { class: 'r-label', style: place }, name, h('small', { 'aria-hidden': off ? null : 'true' }, record.short));
+  });
+  return h(
+    'section',
+    { class: 'card radar-card' },
+    h('h2', {}, '활동별 완료 수'),
+    h('div', { class: 'radar' }, chart, labels),
+    h('p', { class: 'sub-note' }, '바깥 선까지 = 그 활동을 모두 완료 (손운동은 동작 수를 5칸으로 나눠요). 활동 이름을 누르면 자세히 볼 수 있어요.'),
   );
-
-  // 범례: 같은 모양은 한 칸으로 ("한 번에 함 / 완료"처럼). 이 회차에 나온 칸만
-  const used = new Set(acts.flatMap((a) => barSegments(a).map((x) => x.key)));
-  const shapes = [['done'], ['shown', 'rest'], ['skipped']];
-  const legend = h(
-    'ul',
-    { class: 'legend', 'aria-label': '막대 칸 뜻' },
-    shapes
-      .map((keys) => keys.filter((k) => used.has(k)))
-      .filter((keys) => keys.length)
-      .map((keys) => h('li', {}, swatch(keys[0], ids), keys.map((k) => SEGMENT_LABEL[k]).join(' / '))),
-  );
-
-  // 축 이름은 그래프 위 글자로 (꼭대기 막대의 숫자와 겹치지 않게)
-  return [h('p', { class: 'chart-cap' }, '세로: 문제·동작 수 (개)'), h('div', { class: 'chart' }, chart, names), legend];
 }
 
 /**
- * 방사형 (6-9 B, 경민 선택 · 팀 확인 필요): 축 = 활동 이름, 끝값 5 고정 (손운동은 5칸으로 환산, logic.js radarValue).
- * 그림은 환산값, 글자는 실제 기록 ("5동작 따라 함"). 능력 표시(손 움직임·생각…)·지난 회차 겹치기·
- * "넓을수록 좋아요" 같은 말은 넣지 않는다 (PR #152 리뷰)
+ * 막대 + 숫자 칸 (흰 블록 하나): 막대는 숫자 칸 바로 위, 같은 순서·같은 너비.
+ * 세로 끝 = 전체 수, 그 높이에 회색 점선 기준선 (첫 막대 왼쪽 끝 ~ 마지막 막대 오른쪽 끝). 이름 글자는 두지 않는다 (아래 "전체" 칸과 같은 정보)
  */
-function radarChart(acts) {
-  const { values, max } = radarData(acts);
-  // 가로를 넓게: 왼쪽·오른쪽 활동 이름(가위바위보 등)이 잘리지 않게
-  const W = 340;
-  const H = 300;
-  const cx = W / 2;
-  const cy = H / 2 + 4;
-  const R = 74;
-  const n = acts.length;
-  const ang = acts.map((_, i) => ((-90 + (360 / n) * i) * Math.PI) / 180);
-  const pt = (r, i) => [cx + r * Math.cos(ang[i]), cy + r * Math.sin(ang[i])];
-  // 둥근 선은 1칸마다 (끝값 5 → 선 5개)
-  const rings = Array.from({ length: max }, (_, k) => (k + 1) / max).map((f) =>
-    svg('polygon', { points: ang.map((_, i) => pt(R * f, i).join(',')).join(' '), class: 'radar-ring' }),
-  );
-  const spokes = ang.map((_, i) => {
-    const [x, y] = pt(R, i);
-    return svg('line', { x1: cx, y1: cy, x2: x, y2: y, class: 'radar-ring' });
-  });
-  const shape = svg('polygon', { points: values.map((v, i) => pt(R * Math.min(v / max, 1), i).join(',')).join(' '), class: 'radar-shape' });
-  const dots = values.map((v, i) => {
-    const [x, y] = pt(R * Math.min(v / max, 1), i);
-    return svg('circle', { cx: x, cy: y, r: 4, class: 'radar-dot' });
-  });
-  // 글자 자리: 위·오른쪽·아래·왼쪽 (활동 4개 기준. 다른 수면 바깥쪽 같은 방향)
-  const labels = acts.map((a, i) => {
-    const [x, y] = pt(R + 14, i);
-    const c = Math.cos(ang[i]);
-    const anchor = Math.abs(c) < 0.3 ? 'middle' : c > 0 ? 'start' : 'end';
-    const top = Math.sin(ang[i]) < -0.7;
-    const bottom = Math.sin(ang[i]) > 0.7;
-    const y0 = top ? y - 26 : bottom ? y + 12 : y - 6;
-    return [
-      svg('text', { x, y: y0, 'text-anchor': anchor, class: 't-lab' }, programInfo(a.program).name),
-      svg('text', { x, y: y0 + 19, 'text-anchor': anchor, class: 't-val' }, recordText(a).short),
-    ];
-  });
-  const label = acts.map((a) => `${programInfo(a.program).name} ${recordText(a).long}`).join(', ');
-  return h(
+function columnsCard(activity, color) {
+  const cols = activityColumns(activity);
+  const total = activity.total ?? 0;
+  const unit = activity.program === 'step4-coach' ? '동작' : '문제';
+  const plot = h(
     'div',
-    { class: 'radar' },
-    svg('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'img', 'aria-label': `활동별 기록 방사형: ${label}` }, rings, spokes, shape, dots, labels),
+    { class: `vplot ${color}`, style: `--n:${cols.length}`, 'aria-hidden': 'true' },
+    h('span', { class: 'vref' }),
+    cols.map((c) => h('div', { class: 'vcol' }, c.value > 0 ? h('i', { class: `vbar k-${c.kind}`, style: `height:${total ? (100 * c.value) / total : 0}%` }) : null)),
+  );
+  return h(
+    'section',
+    { class: 'card sumblock' },
+    h('div', { class: 'vchart', role: 'img', 'aria-label': `전체 ${total}${unit} 중 ${cols.slice(1).map((c) => `${c.label} ${c.value}`).join(', ')}` }, plot),
+    h(
+      'div',
+      { class: 'stats', style: `--n:${cols.length}` },
+      cols.map((c) => h('div', { class: 'stat' }, h('b', {}, c.value), h('span', {}, c.label))),
+    ),
   );
 }
 
-/** ③ 활동마다 (목업 모양): 알약 + 이름, 소개, 숫자 카드 4칸, 이름 / 값 줄 */
-function activityList(acts, routines) {
-  return acts.map((a) => {
-    const info = programInfo(a.program);
-    const view = activityView(a, routines);
-    const body = view.played
-      ? [
-          h(
-            'div',
-            { class: 'stats' },
-            view.tiles.map((t) => h('div', { class: 'stat' }, h('span', { class: 'stat-k' }, t.label), h('span', { class: 'stat-v' }, t.value, t.unit ? h('small', {}, t.unit) : null))),
-          ),
-          h('dl', { class: 'facts' }, view.facts.map((f) => [h('dt', {}, f.label), h('dd', {}, f.value)])),
-        ]
-      : h('p', { class: 'act-off' }, view.off);
-    return h(
-      'section',
-      { class: `act ${info.color}` },
-      h('h3', {}, info.tag ? h('span', { class: 'pill' }, info.tag) : null, info.name),
-      info.desc ? h('p', { class: 'act-desc' }, info.desc) : null,
-      body,
-    );
-  });
+/** 손 그림 (core/robot/mock.js handSvg 와 같은 모양, 작게). 펴진 손가락 = 활동 색, 접힌 손가락 = 옅은 색 */
+function hand(code, color) {
+  const xs = [18, 58, 98, 138, 178];
+  return svg(
+    'svg',
+    { viewBox: '0 0 228 250', 'aria-hidden': 'true' },
+    [...code].map((b, i) => {
+      const up = b === '1';
+      const hh = up ? 110 : 34;
+      return svg('rect', { x: xs[i], y: 150 - hh + (i === 0 ? 30 : 0), width: 32, height: hh, rx: 16, style: `fill:var(--${color}-${up ? 'fg' : 'bg'});stroke:var(--fg);stroke-width:6` });
+    }),
+    svg('rect', { x: 10, y: 140, width: 208, height: 100, rx: 24, style: 'fill:var(--surface);stroke:var(--fg);stroke-width:6' }),
+  );
+}
+
+/** 손운동 루틴 블록: 루틴이 둘 이상이면 탭으로 하나씩, 하나면 탭 없이 */
+function routineCard(activity, routines, current, onRoutine, color) {
+  const list = (activity.routines ?? []).map((id) => findRoutine(id, routines)).filter(Boolean);
+  if (!list.length) return null;
+  const r = list.find((x) => x.id === current) ?? list[0];
+  const many = list.length > 1;
+  return h(
+    'section',
+    { class: 'card routine' },
+    h('div', { class: 'card-head' }, h('h3', {}, many ? `루틴 ${list.length}개` : '루틴'), many ? null : h('span', { class: 'sub-note' }, r.title)),
+    many
+      ? h(
+          'div',
+          { class: 'seg', role: 'tablist', 'aria-label': '이날 한 루틴' },
+          list.map((x) => h('button', { type: 'button', role: 'tab', class: 'seg-btn', id: `rt-${x.id}`, 'aria-selected': String(x.id === r.id), 'aria-controls': 'rt-panel', onClick: () => onRoutine(x.id) }, x.title)),
+        )
+      : null,
+    h(
+      'div',
+      { class: 'rt-panel', id: 'rt-panel', role: many ? 'tabpanel' : null, 'aria-labelledby': many ? `rt-${r.id}` : null },
+      h('div', { class: 'card-head' }, h('p', { class: 'sub-note' }, r.description ?? ''), h('span', { class: 'sub-note nowrap' }, routineSizeText(r))),
+      h(
+        'div',
+        { class: 'motions', role: 'list' },
+        r.steps.map((st) => h('div', { class: 'motion', role: 'listitem' }, hand(POSE_CODE[st.pose] ?? '00000', color), POSE_SHORT[st.pose] ?? st.pose)),
+      ),
+    ),
+  );
+}
+
+/** 함께 해 볼 거리 */
+function ideaCard(activity) {
+  const idea = homeIdea(activity);
+  if (!idea) return null;
+  return h('section', { class: 'card idea' }, h('h3', {}, '함께 해 볼 거리'), h('p', { class: 'idea-main' }, idea.main), h('p', { class: 'idea-how' }, idea.how));
+}
+
+/** 활동 화면 */
+function activityView(course, program, { routines, routine, onOpen, onRoutine }) {
+  const acts = orderedActivities(course);
+  const a = acts.find((x) => x.program === program);
+  const info = programInfo(program);
+  const chips = h(
+    'div',
+    { class: 'act-chips', role: 'group', 'aria-label': '활동 고르기' },
+    h('button', { type: 'button', class: 'chip', onClick: () => onOpen(null) }, '‹ 전체'),
+    acts.map((x) => {
+      const pi = programInfo(x.program);
+      return h('button', { type: 'button', class: `chip ${pi.color}`, 'aria-pressed': String(x.program === program), disabled: x.status !== 'played', onClick: () => onOpen(x.program) }, pi.name);
+    }),
+  );
+  return [
+    chips,
+    h('div', { class: 'act-head' }, h('h2', {}, info.tag ? h('span', { class: `pill ${info.color}` }, info.tag) : null, info.name), h('p', { class: 'act-long' }, recordText(a).long)),
+    columnsCard(a, info.color),
+    program === 'step4-coach' ? routineCard(a, routines, routine, onRoutine, info.color) : null,
+    ideaCard(a),
+  ];
 }
 
 /**
  * 회차 화면: 날짜를 누르면 열린다 (6-5 B 새 화면)
- * props: { title, courses(먼저 한 것부터), index, routines, demo, onTab(i), onBack }
+ * props: { title, courses(먼저 한 것부터), index, routines, demo, open(활동 id | null), routine, onTab(i), onOpen(id | null), onRoutine(id), onBack }
  */
-export function renderDay(root, { title, courses, index, routines, demo, onTab, onBack }) {
+export function renderDay(root, { title, courses, index, routines, demo, open, routine, onTab, onOpen, onRoutine, onBack }) {
   const i = Math.min(index, courses.length - 1);
   const course = courses[i];
-  const panelId = 'course-panel';
+  const acts = course ? orderedActivities(course) : [];
+  const openAct = course && open ? acts.find((a) => a.program === open && a.status === 'played') : null;
 
-  // 회차 탭 (6-4 A): 하루 2번 이상일 때만. 고른 탭은 바탕·굵기·이어짐으로 구분 (색만으로 아님)
+  // 회차 탭 (6-4 A): 하루 2번 이상일 때만, 첫 화면에서만. 고른 탭은 바탕·굵기로 구분 (색만으로 아님)
   const tabs =
-    courses.length > 1
+    courses.length > 1 && !openAct
       ? h(
           'div',
           { class: 'tabs', role: 'tablist', 'aria-label': '이날의 회차' },
@@ -544,7 +623,6 @@ export function renderDay(root, { title, courses, index, routines, demo, onTab, 
                 class: 'tab',
                 id: `tab-${j}`,
                 'aria-selected': String(j === i),
-                'aria-controls': panelId,
                 tabindex: j === i ? '0' : '-1',
                 onClick: () => onTab(j),
                 onKeydown: (e) => {
@@ -560,28 +638,18 @@ export function renderDay(root, { title, courses, index, routines, demo, onTab, 
         )
       : null;
 
-  let panel = null;
-  if (course) {
-    const acts = orderedActivities(course);
-    const sum = courseSummaryText(course);
-    panel = h(
-      'div',
-      { class: `panel${tabs ? ' with-tabs' : ''}`, id: panelId, role: tabs ? 'tabpanel' : null, 'aria-labelledby': tabs ? `tab-${i}` : null },
-      h('section', { class: 'card' }, h('p', { class: 'sum-time' }, sum.time), h('p', { class: 'sum-main' }, sum.main)),
-      h('section', { class: 'card chart-card' }, h('h2', {}, '활동별 기록'), stackedChart(acts)),
-      h('section', { class: 'card' }, h('h2', {}, '활동별 완료 수 (방사형)'), radarChart(acts)),
-      h('section', { class: 'card acts' }, h('h2', {}, '활동마다'), activityList(acts, routines)),
-    );
-  }
+  let body;
+  if (!course) body = h('section', { class: 'card' }, h('p', {}, '이날의 기록을 찾지 못했어요.'));
+  else if (openAct) body = activityView(course, openAct.program, { routines, routine, onOpen, onRoutine });
+  else body = [tabs, infoCard(course), cheerCard(course), radarCard(acts, onOpen)];
 
   root.replaceChildren(
     h(
       'main',
-      { class: 'page' },
+      { class: 'page day-page' },
       h('header', { class: 'top' }, h('div', {}, appName(), h('h1', {}, title)), h('button', { type: 'button', class: 'btn small', onClick: onBack }, '← 달력')),
       demo ? h('p', { class: 'banner', role: 'note' }, '예시 화면이에요. 가상 인물 순자 님의 기록이에요.') : null,
-      tabs,
-      panel ?? h('section', { class: 'card' }, h('p', {}, '이날의 기록을 찾지 못했어요.')),
+      body,
     ),
   );
 }
