@@ -17,7 +17,7 @@ function motionsOf(id) {
 }
 
 // 활동 쓰는 법
-//   손운동:            { routines: [...], left: 따라 하지 못한 수, skipped, rt }   (전체 = 루틴 동작 수 합)
+//   손운동:            { routines: [...], skipped, rt }   (전체 = 루틴 동작 수 합, 완료 = 전체 - 건너뜀. 동작마다 완료 아니면 건너뜀이다)
 //   가위바위보·숫자 기억: { out: [한 번에, 다시 해서, 함께 확인, 건너뜀], rt, rounds? }  (합 = 5 × rounds)
 //   색깔손:            { done, rt }                                              (전체 5)
 //   'skip' = 활동을 건너뜀, 'none' = 하지 않음 (그만둔 뒤)
@@ -34,7 +34,7 @@ const COURSES = [
   [6, '10:05', 15, false, [{ routines: ['basic-grip'], rt: 2900 }, { out: [3, 1, 1, 0], rt: 1500 }, 'skip', 'none']],
   [5, '10:05', 22, true, [{ routines: ['basic-grip', 'day-closing'], skipped: 1, rt: 3000 }, { out: [3, 1, 0, 1], rt: 1400 }, { out: [4, 1, 0, 0], rt: 2000 }, { done: 5, rt: 1600 }]],
   [5, '14:30', 15, true, [{ routines: ['day-closing'], rt: 2800 }, { out: [5, 0, 0, 0], rt: 1300 }, { out: [2, 1, 1, 1], rt: 2200 }, { done: 4, rt: 1700 }]],
-  [1, '10:15', 23, true, [{ routines: ['finger-count'], left: 1, rt: 3200 }, { out: [4, 1, 0, 0], rt: 1400 }, { out: [3, 1, 1, 0], rt: 1900 }, { done: 5, rt: 1500 }]],
+  [1, '10:15', 23, true, [{ routines: ['finger-count'], rt: 3200 }, { out: [4, 1, 0, 0], rt: 1400 }, { out: [3, 1, 1, 0], rt: 1900 }, { done: 5, rt: 1500 }]],
 ];
 
 const PROGRAMS = ['step4-coach', 'step2-rps', 'step1-memory', 'step3-stroop']; // 코스 순서
@@ -53,7 +53,7 @@ function activity(order, program, a) {
   if (program === 'step4-coach') {
     const total = a.routines.reduce((n, id) => n + motionsOf(id), 0);
     const skipped = a.skipped ?? 0;
-    return { ...played, total, skipped, done: total - skipped - (a.left ?? 0), routines: a.routines };
+    return { ...played, total, skipped, done: total - skipped, routines: a.routines };
   }
   if (a.out) {
     const [first, second, shown, skipped] = a.out;
@@ -86,6 +86,8 @@ export function demoSummaries(today) {
       startedAt,
       endedAt: new Date(start.getTime() + minutes * 60000).toISOString(),
       finished,
+      // 난이도·진행 속도: 실제 요약에는 아직 없다 (logic.js courseInfo). 예시 화면에서 칸 모양을 보려고 넣은 값
+      settings: { difficulty: 'easy', speed: 'NORMAL' },
       activities: acts.map((a, i) => activity(i + 1, PROGRAMS[i], a)),
     };
   }).reverse();
