@@ -10,7 +10,7 @@ WonderCam에 보인 색깔 카드의 태그 번호(STEP 3), 숫자 카드의 숫
   - F2: F1 + WonderCam 태그 인식 (`CAM,TAG`, `TAG,<번호>`, `TAG,NONE`). 아직 실물 미확인
   - F3: F2 + WonderCam 숫자 인식 (`CAM,NUM`, `NUM,<1~5>`, `NUM,NONE`, 측정용 `DEBUG_NUM`). 2026-11-11 Serial Terminal 실물 확인
   - F4: F3 + WonderCam 얼굴 인식 (`CAM,FACE`, `FACE,<번호>`, `FACE,UNKNOWN`, `FACE,NONE`). 얼굴 인식 자체는 테스트 코드 FACE1로 확인(2026-11-15, `docs/hardware-check.md` 4-1·부록 10), F4는 2026-11-15 Serial Terminal 실물 확인 (동작 중 확인·웹 연결은 아직)
-  - F5: F4 + 공 따라가기 (`CAM,COLOR`, `TRACK,ON|OFF`), 손목 안전 범위 80~100 → **60~120**. 2026-11-27, 아직 실물 미확인 (아래 "F5 공 따라가기")
+  - F5: F4 + 공 따라가기 (`CAM,COLOR`, `TRACK,ON|OFF`), 손목 안전 범위 80~100 → **60~120**. 2026-11-29 실물 확인 (아래 "F5 공 따라가기", `docs/hardware-check.md` 부록 13)
 - 동작 설계: `docs/hardware-check.md` 부록 5 확정안, 타이밍·시리얼 처리: 테스트 코드 v8
 - **이 폴더, `src/core/robot/protocol.js`, `docs/protocol.md`는 항상 같이 고친다.**
 
@@ -205,7 +205,7 @@ F4를 올리고 MakeCode 탭을 닫은 뒤 Serial Terminal 115200 연결.
 
 ### 공 색 학습 (한 번만, 카메라에 저장됨)
 
-공 색은 **초록 또는 파랑**을 쓴다 (피부색·옷과 헷갈리지 않게). WonderCam의 **Color ID 1**에 학습한다.
+공 색은 **초록**을 쓴다 (피부색·옷과 헷갈리지 않게). 파랑은 로봇 손바닥의 어두운 부분과 번갈아 잡혀서 쓰지 않는다 (2026-11-29 실물). 카메라 뒤쪽에도 공과 같은 색 물건을 두지 않는다. WonderCam의 **Color ID 1**에 학습한다.
 
 1. WonderCam 메뉴를 **Color Recognition**으로 바꾼다 (Navigation 레버)
 2. Function 레버를 **왼쪽으로 한 번** → 학습 화면 (빨간 `+`, `Color ID:1`)
