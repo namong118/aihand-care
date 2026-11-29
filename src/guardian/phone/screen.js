@@ -19,6 +19,7 @@ import {
   findRoutine,
   routineSizeText,
   POSE_SHORT,
+  dayTitle,
   talkTopic,
   favorites,
   rhythm,
@@ -131,25 +132,25 @@ function statusBlock({ status, onReload }) {
   );
 }
 
-function calendar({ month, range, counts, today, onPrev, onNext, onOpenDay }) {
+function calendar({ month, range, counts, today, onPrev, onNext, onOpenDay, picking }) {
   const cells = monthCells(month).map((cell) => {
     if (!cell) return h('div', { class: 'day blank', 'aria-hidden': 'true' });
     const n = counts.get(cell.date) ?? 0;
     const isToday = cell.date === today;
-    const label = `${month.month}월 ${cell.day}일${isToday ? ' 오늘' : ''}${n ? `, ${n}번 함께함, 기록 보기` : ''}`;
+    const label = `${month.month}월 ${cell.day}일${isToday ? ' 오늘' : ''}${n ? `, ${n}번 함께함, ${picking ? '보고서 만들기' : '기록 보기'}` : ''}`;
     const cls = ['day', n ? 'has' : '', isToday ? 'today' : ''].join(' ').trim();
     const inner = [
       h('span', { class: 'dn', 'aria-hidden': 'true' }, cell.day),
       n ? h('span', { class: 'sp', 'aria-hidden': 'true' }, '🌱', n > 1 ? h('small', {}, n) : null) : null,
     ];
-    // 함께한 날만 누를 수 있다 → 회차 화면 (6-5 B)
+    // 함께한 날만 누를 수 있다 → 회차 화면 (6-5 B). 보고서 날짜 고르기 중이면 그날 보고서
     if (n) return h('div', { role: 'listitem' }, h('button', { type: 'button', class: cls, 'aria-label': label, onClick: () => onOpenDay(cell.date) }, inner));
     return h('div', { class: cls, role: 'listitem', 'aria-label': label }, inner);
   });
 
   return h(
     'section',
-    { class: 'card', 'aria-labelledby': 'cal-title' },
+    { class: `card${picking ? ' picking' : ''}`, 'aria-labelledby': 'cal-title' },
     h(
       'div',
       { class: 'cal-head' },
@@ -173,10 +174,12 @@ function calendar({ month, range, counts, today, onPrev, onNext, onOpenDay }) {
  * props: { title, demo, notice, status, loadedAt, month, range, counts, today, onPrev, onNext, onReload, onSettings, onExitDemo }
  */
 export function renderHome(root, props) {
-  const { title, demo, notice, status, loadedAt, onReload, onSettings, onExitDemo } = props;
+  const { title, demo, notice, status, loadedAt, onReload, onSettings, onExitDemo, picking, onPickStart, onPickCancel } = props;
+  const hasRecords = (demo || status === 'ok') && props.summaries.length > 0;
   const actions = h(
     'div',
     { class: 'top-actions' },
+    hasRecords && !picking ? h('button', { type: 'button', class: 'btn small', onClick: onPickStart }, '보고서 받기') : null,
     demo
       ? h('button', { type: 'button', class: 'btn small', onClick: onExitDemo }, '예시 나가기')
       : [
@@ -184,6 +187,15 @@ export function renderHome(root, props) {
           h('button', { type: 'button', class: 'btn small', onClick: onSettings }, '설정'),
         ],
   );
+  // 보고서 날짜 고르기: 달력 위에 안내와 취소 (🌱 날짜를 누르면 그날 보고서)
+  const pickBar = picking
+    ? h(
+        'div',
+        { class: 'pick-bar', role: 'status' },
+        h('p', {}, '보고서를 만들 날짜(🌱)를 눌러 주세요.'),
+        h('button', { type: 'button', class: 'btn small', onClick: onPickCancel }, '취소'),
+      )
+    : null;
 
   root.replaceChildren(
     h(
@@ -193,6 +205,7 @@ export function renderHome(root, props) {
       demo ? h('p', { class: 'banner', role: 'note' }, '예시 화면이에요. 가상 인물 순자 님의 기록이에요.') : null,
       notice ? h('p', { class: 'banner ok', role: 'status' }, notice) : null,
       statusBlock({ status, onReload }),
+      pickBar,
       calendar(props),
       demo || status === 'ok' ? homeExtras(props) : null,
       loadedAt && !demo ? h('p', { class: 'loaded-at' }, `${timeText(loadedAt)}에 불러왔어요`) : null,
@@ -485,7 +498,9 @@ function radarCard(acts, onOpen) {
     const record = recordText(a);
     const name = off
       ? h('span', { class: 'r-name off' }, info.name)
-      : h('button', { type: 'button', class: `r-name ${info.color}`, 'aria-label': `${info.name}, ${record.long}, 자세히 보기`, onClick: () => onOpen(a.program) }, `${info.name} ›`);
+      : !onOpen
+        ? h('span', { class: `r-name ${info.color} static` }, info.name)
+        : h('button', { type: 'button', class: `r-name ${info.color}`, 'aria-label': `${info.name}, ${record.long}, 자세히 보기`, onClick: () => onOpen(a.program) }, `${info.name} ›`);
     return h('div', { class: 'r-label', style: place }, name, h('small', { 'aria-hidden': off ? null : 'true' }, record.short));
   });
   return h(
@@ -493,7 +508,7 @@ function radarCard(acts, onOpen) {
     { class: 'card radar-card' },
     h('h2', {}, '활동별 완료 수'),
     h('div', { class: 'radar' }, chart, labels),
-    h('p', { class: 'sub-note' }, '바깥 선까지 = 그 활동을 모두 완료 (손운동은 동작 수를 5칸으로 나눠요). 활동 이름을 누르면 자세히 볼 수 있어요.'),
+    h('p', { class: 'sub-note' }, `바깥 선까지 = 그 활동을 모두 완료 (손운동은 동작 수를 5칸으로 나눠요).${onOpen ? ' 활동 이름을 누르면 자세히 볼 수 있어요.' : ''}`),
   );
 }
 
@@ -602,7 +617,7 @@ function activityView(course, program, { routines, routine, onOpen, onRoutine })
  * 회차 화면: 날짜를 누르면 열린다 (6-5 B 새 화면)
  * props: { title, courses(먼저 한 것부터), index, routines, demo, open(활동 id | null), routine, onTab(i), onOpen(id | null), onRoutine(id), onBack }
  */
-export function renderDay(root, { title, courses, index, routines, demo, open, routine, onTab, onOpen, onRoutine, onBack }) {
+export function renderDay(root, { title, courses, index, routines, demo, open, routine, onTab, onOpen, onRoutine, onBack, onReport }) {
   const i = Math.min(index, courses.length - 1);
   const course = courses[i];
   const acts = course ? orderedActivities(course) : [];
@@ -647,9 +662,107 @@ export function renderDay(root, { title, courses, index, routines, demo, open, r
     h(
       'main',
       { class: 'page day-page' },
-      h('header', { class: 'top' }, h('div', {}, appName(), h('h1', {}, title)), h('button', { type: 'button', class: 'btn small', onClick: onBack }, '← 달력')),
+      h(
+        'header',
+        { class: 'top' },
+        h('div', {}, appName(), h('h1', {}, title)),
+        h(
+          'div',
+          { class: 'top-actions' },
+          course && !openAct ? h('button', { type: 'button', class: 'btn small', onClick: onReport }, '보고서 받기') : null,
+          h('button', { type: 'button', class: 'btn small', onClick: onBack }, '← 달력'),
+        ),
+      ),
       demo ? h('p', { class: 'banner', role: 'note' }, '예시 화면이에요. 가상 인물 순자 님의 기록이에요.') : null,
       body,
+    ),
+  );
+}
+
+// ---- 날짜별 보고서 (인쇄 → PDF로 저장) ----
+// 새 패키지 없이 브라우저 인쇄(window.print)로 PDF 를 만든다. 인쇄 모양은 phone.css 의 @media print.
+// 내용은 회차 화면과 같은 기록·같은 문장 틀 (AI 없음). 탭 대신 모두 펼쳐서 보여 준다.
+
+/** 손운동 루틴 모두 펼치기 (보고서용: 탭 없이 루틴마다 손 그림) */
+function routineList(activity, routines, color) {
+  const list = (activity.routines ?? []).map((id) => findRoutine(id, routines)).filter(Boolean);
+  if (!list.length) return null;
+  return h(
+    'section',
+    { class: 'card routine' },
+    h('h3', {}, list.length > 1 ? `루틴 ${list.length}개` : '루틴'),
+    list.map((r) =>
+      h(
+        'div',
+        { class: 'rt-panel' },
+        h('div', { class: 'card-head' }, h('b', {}, r.title), h('span', { class: 'sub-note nowrap' }, routineSizeText(r))),
+        h('div', { class: 'motions', role: 'list' }, r.steps.map((st) => h('div', { class: 'motion', role: 'listitem' }, hand(POSE_CODE[st.pose] ?? '00000', color), POSE_SHORT[st.pose] ?? st.pose))),
+      ),
+    ),
+  );
+}
+
+/** 보고서 한 회차: 회차 정보 → 응원 문구 → 방사형 → 활동마다 (막대·숫자 칸, 루틴, 함께 해 볼 거리) */
+function reportCourse(course, routines, label) {
+  const acts = orderedActivities(course);
+  return h(
+    'section',
+    { class: 'report-course' },
+    label ? h('h2', { class: 'report-course-title' }, label) : null,
+    infoCard(course),
+    cheerCard(course),
+    radarCard(acts, null),
+    acts.map((a) => {
+      const info = programInfo(a.program);
+      if (a.status !== 'played')
+        return h('section', { class: 'report-act' }, h('h3', {}, info.tag ? h('span', { class: `pill ${info.color}` }, info.tag) : null, info.name), h('p', { class: 'sub-note' }, recordText(a).long));
+      return h(
+        'section',
+        { class: 'report-act' },
+        h('h3', {}, info.tag ? h('span', { class: `pill ${info.color}` }, info.tag) : null, info.name, h('span', { class: 'act-long' }, recordText(a).long)),
+        columnsCard(a, info.color),
+        a.program === 'step4-coach' ? routineList(a, routines, info.color) : null,
+        ideaCard(a),
+      );
+    }),
+  );
+}
+
+/**
+ * 날짜별 보고서 화면. 위 도구 줄(화면에만)과 보고서 본문(인쇄되는 부분).
+ * props: { name(호칭), date, courses(먼저 한 것부터), routines, createdAt(만든 날 'YYYY-MM-DD'), demo, onPrint, onBack }
+ */
+export function renderReport(root, { name, date, courses, routines, createdAt, demo, onPrint, onBack }) {
+  const many = courses.length > 1;
+  root.replaceChildren(
+    h(
+      'main',
+      { class: 'page report-page' },
+      h(
+        'div',
+        { class: 'report-tools no-print' },
+        h('div', { class: 'top' }, h('div', {}, appName(), h('h1', {}, '보고서')), h('button', { type: 'button', class: 'btn small', onClick: onBack }, '← 돌아가기')),
+        h('button', { type: 'button', class: 'btn primary', onClick: onPrint }, 'PDF로 저장하기'),
+        h(
+          'p',
+          { class: 'sub-note' },
+          '인쇄 창이 열리면 프린터를 "PDF로 저장"으로 고르세요. 아이폰은 공유 버튼 → 프린트 → 미리보기를 두 손가락으로 벌리면 PDF로 저장할 수 있어요. 파일에는 어르신 호칭과 활동 기록이 담겨 있으니 보낼 때 받는 분을 확인해 주세요.',
+        ),
+        demo ? h('p', { class: 'banner', role: 'note' }, '예시 화면이에요. 가상 인물 순자 님의 기록이에요.') : null,
+      ),
+      h(
+        'article',
+        { class: 'report' },
+        h(
+          'header',
+          { class: 'report-head' },
+          h('p', { class: 'app-name' }, '손잇다 활동 기록'),
+          h('h1', {}, `${name ? `${name} · ` : ''}${dayTitle(date)}`),
+          h('p', { class: 'sub-note' }, `이날 ${courses.length}번 함께하셨어요 · ${createdAt} 만듦`),
+        ),
+        courses.map((c, i) => reportCourse(c, routines, many ? `${i + 1}번째 · ${timeText(c.startedAt)}` : null)),
+        h('footer', { class: 'report-foot' }, '손잇다는 교육·체험용 활동 도구예요. 이 기록은 함께한 활동을 센 것이고, 진단이나 평가가 아니에요.'),
+      ),
     ),
   );
 }

@@ -980,3 +980,156 @@ p {
   color: var(--sub);
   word-break: keep-all;
 }
+
+/* ---- 보고서 받기: 첫 화면 날짜 고르기 ---- */
+.pick-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--note-bg);
+  color: var(--note-fg);
+  font-weight: 700;
+}
+
+.card.picking {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+
+.r-name.static {
+  display: flex;
+  align-items: center;
+  cursor: default;
+}
+
+/* ---- 날짜별 보고서 (화면) ---- */
+.report-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.report {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.report-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 4px 0;
+}
+
+.report-course {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.report-course-title {
+  margin: 8px 4px 0;
+  font-size: 20px;
+}
+
+.report-act {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.report-act h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 6px 4px 0;
+  font-size: 19px;
+}
+
+.report-act h3 .act-long {
+  font-size: 16px;
+  color: var(--sub);
+}
+
+.report-foot {
+  padding: 8px 4px;
+  font-size: 16px;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+}
+
+/* ---- 날짜별 보고서 (인쇄 → PDF로 저장) ----
+   A4 세로, 버튼·안내는 빼고 보고서만. 폰이 다크 모드여도 종이는 밝은 색으로. 막대·알약 색은 그대로 인쇄 */
+@page {
+  size: A4;
+  margin: 14mm 12mm;
+}
+
+@media print {
+  :root {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --fg: #1b2b4f;
+    --sub: #3b4560;
+    --muted: #5d6782;
+    --line: #e4e8f0;
+    --line-strong: #c9d0dd;
+    --accent: #1e3a75;
+    --chip: #edf0f6;
+    --s1-bg: #d7efe3;
+    --s1-fg: #1d6b4c;
+    --s2-bg: #faefcc;
+    --s2-fg: #7a5200;
+    --s3-bg: #e9e2f9;
+    --s3-fg: #5b3fa6;
+    --s4-bg: #dfe8fb;
+    --s4-fg: #2d4e9e;
+    color-scheme: light;
+  }
+
+  html,
+  body {
+    background: #ffffff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .page.report-page {
+    max-width: none;
+    padding: 0;
+  }
+
+  /* 흰 종이 위라 카드는 얇은 테두리로 나눈다 */
+  .report .card {
+    border: 1px solid var(--line);
+    padding: 10px 12px;
+  }
+
+  /* 블록이 페이지 사이에서 잘리지 않게, 둘째 회차부터는 새 페이지 */
+  .report .card,
+  .report-head,
+  .report-act h3 {
+    break-inside: avoid;
+  }
+
+  .report-act h3 {
+    break-after: avoid;
+  }
+
+  .report-course + .report-course {
+    break-before: page;
+  }
+
+  .radar {
+    max-width: 360px;
+  }
+}

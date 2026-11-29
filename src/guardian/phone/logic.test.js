@@ -45,6 +45,7 @@ import {
   reactionByDate,
   shortDate,
   REACTION_NOTE,
+  reportTitle,
 } from './logic.js';
 import { pairingUrl } from '../logic.js';
 import { demoSummaries } from './demo.js';
@@ -610,5 +611,13 @@ describe('첫 화면: 좋아하시는 활동 · 참여 리듬 · 반응 시간',
     expect(talkTopic(demo, TODAY, ROUTINES, nameOf)).toBeTruthy();
     expect(favorites(demo, TODAY, PROGRAMS).counts).toHaveLength(4);
     expect(rhythm(demo, TODAY).top.length).toBeGreaterThan(0);
+  });
+});
+
+describe('보고서', () => {
+  it('파일 이름 = 앱 이름 + 날짜 + 호칭, 파일 이름에 못 쓰는 글자는 뺀다', () => {
+    expect(reportTitle('순자 님', '2026-11-24')).toBe('손잇다 활동 기록 2026-11-24 순자 님');
+    expect(reportTitle('', '2026-11-24')).toBe('손잇다 활동 기록 2026-11-24');
+    expect(reportTitle('엄마/아빠', '2026-11-24')).toBe('손잇다 활동 기록 2026-11-24 엄마아빠');
   });
 });

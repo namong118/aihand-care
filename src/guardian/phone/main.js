@@ -20,12 +20,13 @@ import {
   monthRange,
   dayTitle,
   coursesOn,
+  reportTitle,
 } from './logic.js';
 import routines from '../../data/routines.json';
 import { demoSummaries, DEMO_NAME } from './demo.js';
 import { hasApi, fetchSummaries } from './api.js';
 import { loadConnection, saveConnection, clearConnection } from './store.js';
-import { renderConnect, renderHome, renderSettings, renderDay } from './screen.js';
+import { renderConnect, renderHome, renderSettings, renderDay, renderReport } from './screen.js';
 
 const TAG = '[보호자 앱]';
 const REFRESH_AFTER_MS = 60 * 1000; // 앱으로 돌아왔을 때 1분이 지났으면 새로 불러오기
@@ -34,8 +35,9 @@ const root = document.getElementById('app');
 const today = () => localDate(new Date().toISOString());
 
 const state = {
-  view: 'home', // 'connect' | 'home' | 'settings' | 'day'
-  day: null, // 회차 화면의 날짜 'YYYY-MM-DD'
+  view: 'home', // 'connect' | 'home' | 'settings' | 'day' | 'report'
+  day: null, // 회차 화면·보고서의 날짜 'YYYY-MM-DD'
+  picking: false, // 첫 화면에서 보고서 만들 날짜를 고르는 중
   tab: 0, // 회차 탭 (그날 몇 번째 코스)
   open: null, // 회차 화면에서 연 활동 id (null 이면 회차 첫 화면)
   routine: null, // 손운동 활동 화면에서 고른 루틴 id
@@ -59,7 +61,7 @@ function clearHash() {
 
 function start() {
   const parsed = parseHash(location.hash);
-  Object.assign(state, { view: 'home', day: null, tab: 0, open: null, routine: null, notice: '', saved: false, connectError: '', month: monthOf(today()), loadedAt: null });
+  Object.assign(state, { view: 'home', day: null, tab: 0, open: null, routine: null, picking: false, notice: '', saved: false, connectError: '', month: monthOf(today()), loadedAt: null });
 
   state.demo = parsed.kind === 'demo';
   if (state.demo) {
@@ -144,6 +146,38 @@ function closeDay() {
   render();
 }
 
+const APP_TITLE = document.title;
+
+/**
+ * 날짜별 보고서 열기 (첫 화면 날짜 고르기, 회차 화면 "보고서 받기").
+ * 보고서 화면을 보여 준 뒤 인쇄 창을 연다 (인쇄 → PDF로 저장). 휴대폰 뒤로 가기로 돌아온다
+ */
+function openReport(date) {
+  const from = state.view;
+  Object.assign(state, { view: 'report', day: date, picking: false, notice: '' });
+  history.pushState({ view: 'report', date, from }, '');
+  render();
+  window.scrollTo(0, 0);
+  printReport();
+}
+
+/** 인쇄 창 열기. 문서 제목을 보고서 이름으로 바꿔 PDF 파일 이름이 되게 하고, 인쇄가 끝나면 되돌린다 */
+function printReport() {
+  document.title = reportTitle(state.conn?.name, state.day);
+  // 화면이 다 그려진 다음에 연다 (바로 부르면 빈 화면이 인쇄될 수 있다)
+  setTimeout(() => {
+    try {
+      window.print();
+    } catch (err) {
+      console.warn(`${TAG} 인쇄 창을 열지 못했어요`, err);
+    }
+  }, 300);
+}
+
+window.addEventListener('afterprint', () => {
+  document.title = APP_TITLE;
+});
+
 /**
  * 회차 화면에서 활동 열기·닫기 (null = 회차 첫 화면으로).
  * 처음 열 때만 기록을 쌓아 휴대폰 뒤로 가기로 회차 첫 화면에 돌아오게 하고, 활동끼리 옮길 때는 바꿔 쓴다
@@ -167,16 +201,38 @@ function openActivity(program) {
 
 // 휴대폰 뒤로 가기: 활동 화면이면 회차 첫 화면, 회차 화면이면 달력으로 (주소 # 가 바뀔 때는 hashchange 의 start 가 맡는다)
 window.addEventListener('popstate', (e) => {
-  if (e.state?.view === 'day' && state.conn) {
+  document.title = APP_TITLE;
+  if (e.state?.view === 'report' && state.conn) {
+    Object.assign(state, { view: 'report', day: e.state.date });
+    render();
+  } else if (e.state?.view === 'day' && state.conn) {
     const sameDay = state.day === e.state.date;
     Object.assign(state, { view: 'day', day: e.state.date, tab: sameDay ? state.tab : 0, open: e.state.open ?? null, routine: null });
     render();
-  } else if (state.view === 'day') {
+  } else if (state.view === 'day' || state.view === 'report') {
     closeDay();
   }
 });
 
 function render() {
+  if (state.view === 'report' && state.conn) {
+    renderReport(root, {
+      name: state.conn.name,
+      date: state.day,
+      courses: coursesOn(state.summaries, state.day),
+      routines,
+      createdAt: today(),
+      demo: state.demo,
+      onPrint: printReport,
+      // 이 앱 안에서 연 보고서면 뒤로 가기와 같게 (첫 화면 또는 회차 화면으로), 아니면 첫 화면
+      onBack: () => {
+        if (history.state?.view === 'report') history.back();
+        else closeDay();
+      },
+    });
+    return;
+  }
+
   if (state.view === 'day' && state.conn) {
     renderDay(root, {
       title: dayTitle(state.day),
@@ -192,6 +248,7 @@ function render() {
         if (focus) document.getElementById(`tab-${i}`)?.focus();
       },
       onOpen: openActivity,
+      onReport: () => openReport(state.day),
       onRoutine: (id) => {
         state.routine = id;
         render();
@@ -281,9 +338,19 @@ function render() {
       state.notice = '';
       refresh();
     },
+    picking: state.picking,
+    onPickStart: () => {
+      state.picking = true;
+      render();
+    },
+    onPickCancel: () => {
+      state.picking = false;
+      render();
+    },
     onOpenDay: (date) => {
       state.month = monthOf(date);
-      openDay(date);
+      if (state.picking) openReport(date);
+      else openDay(date);
     },
     onSettings: () => {
       state.view = 'settings';

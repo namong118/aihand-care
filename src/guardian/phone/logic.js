@@ -569,3 +569,12 @@ export function shortDate(date) {
   return `${m}/${d}`;
 }
 
+
+/**
+ * 보고서 파일 이름 (인쇄 → PDF로 저장할 때 브라우저가 문서 제목을 파일 이름으로 쓴다).
+ * '손잇다 활동 기록 2026-11-24 순자 님'. 파일 이름에 쓸 수 없는 글자는 뺀다
+ */
+export function reportTitle(name, date) {
+  const who = cleanDisplayName(name).replace(/[\\/:*?"<>|]/g, '');
+  return `손잇다 활동 기록 ${date}${who ? ` ${who}` : ''}`;
+}
