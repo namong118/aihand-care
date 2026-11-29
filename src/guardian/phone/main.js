@@ -167,6 +167,7 @@ function printReport(date) {
     createdAt: today(),
   });
   document.title = reportTitle(state.conn?.name, date);
+  printing = true;
   // 그린 다음에 연다 (바로 부르면 빈 종이가 인쇄될 수 있다)
   setTimeout(() => {
     try {
@@ -177,10 +178,48 @@ function printReport(date) {
   }, 100);
 }
 
-window.addEventListener('afterprint', () => {
+let printing = false; // 보고서 인쇄 창이 열려 있는 중 (끝났을 때 한 번만 알림)
+
+/**
+ * 인쇄 창이 닫히면: 문서 제목·인쇄 칸을 되돌리고 위쪽 알림을 띄운다.
+ * 브라우저는 저장했는지 취소했는지 알려 주지 않아서, 취소해도 같은 알림이 뜬다
+ */
+function finishPrint() {
+  if (!printing) return;
+  printing = false;
   document.title = APP_TITLE;
   printRoot.replaceChildren();
+  showToast('보고서 받기 완료!', '저장한 PDF는 "파일" 앱이나 다운로드에서 볼 수 있어요.');
+}
+
+window.addEventListener('afterprint', finishPrint);
+// afterprint 를 보내지 않는 브라우저를 위해 인쇄 모양이 풀릴 때도 본다
+window.matchMedia?.('print').addEventListener?.('change', (e) => {
+  if (!e.matches) finishPrint();
 });
+
+// 위쪽 알림 (몇 초 뒤 사라짐). 화면 읽기 프로그램도 읽도록 role=status
+const toast = document.createElement('div');
+toast.className = 'toast';
+toast.setAttribute('role', 'status');
+toast.hidden = true;
+document.body.append(toast);
+let toastTimer = null;
+
+function showToast(title, sub = '') {
+  toast.replaceChildren();
+  const t = document.createElement('b');
+  t.textContent = `✓ ${title}`;
+  toast.append(t);
+  if (sub) {
+    const p = document.createElement('span');
+    p.textContent = sub;
+    toast.append(p);
+  }
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (toast.hidden = true), 4000);
+}
 
 /**
  * 회차 화면에서 활동 열기·닫기 (null = 회차 첫 화면으로).
