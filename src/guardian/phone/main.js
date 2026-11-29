@@ -169,6 +169,8 @@ function printReport(date) {
   });
   document.title = reportTitle(state.conn?.name, date, state.demo);
   printing = true;
+  // 인쇄 창 뒤에 깔리는 안내. 카카오톡 안 브라우저처럼 print() 가 아무 일도 안 하는 곳에서는 이 안내가 그대로 보인다 (#176 리뷰)
+  showToast('인쇄 창을 열어요', PRINT_HELP);
   // 그린 다음에 연다 (바로 부르면 빈 종이가 인쇄될 수 있다)
   setTimeout(() => {
     try {
@@ -180,6 +182,7 @@ function printReport(date) {
 }
 
 let printing = false; // 보고서 인쇄 창이 열려 있는 중 (끝났을 때 한 번만 알림)
+const PRINT_HELP = "인쇄 창이 뜨면 'PDF로 저장'을 고르세요. 안 뜨면 Chrome·Safari에서 열어 주세요."
 
 /**
  * 인쇄 창이 닫히면: 문서 제목을 되돌리고 위쪽 알림을 띄운다.
@@ -384,6 +387,7 @@ function render() {
     onSettings: () => {
       state.view = 'settings';
       state.saved = false;
+      state.picking = false; // 날짜 고르기 중에 설정으로 가면 끄기 (돌아왔을 때 고르기가 켜진 채 남지 않게)
       render();
     },
     onExitDemo: () => {
