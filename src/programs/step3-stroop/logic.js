@@ -14,9 +14,16 @@
 export const MODE_BY_DIFFICULTY = { easy: 'same', normal: 'mixed', hard: 'different' };
 
 /**
+ * 글자 뒤 배경도 색으로 칠하는 난이도 (#127). 어두운 배경이면 글자 색이 너무 쉽게 보여서
+ * 어려움에서는 배경을 빨·파·노·초 중 하나로 칠한다. 쉬움·보통은 지금처럼 어두운 배경.
+ */
+export const COLORED_BG_DIFFICULTIES = ['hard'];
+
+/**
  * 문제 하나 만들기
- * 반환: { wordColor, inkColor, congruent }
+ * 반환: { wordColor, inkColor, congruent, bgColor }
  *   wordColor: 글자의 뜻, inkColor: 글자 색(정답), congruent: 뜻과 색이 같은지
+ *   bgColor: 글자 뒤 배경색. 글자 뜻·글자 색과 모두 다른 색. 어두운 배경이면 null
  */
 export function makeQuestion(colors, difficulty = 'easy', rand = Math.random) {
   if (colors.length < 2) throw new Error('색이 2개 이상 있어야 합니다.');
@@ -30,7 +37,14 @@ export function makeQuestion(colors, difficulty = 'easy', rand = Math.random) {
   else same = rand() < 0.5;
 
   const ink = same ? word : pick(colors.filter((c) => c.color !== word.color));
-  return { wordColor: word.color, inkColor: ink.color, congruent: same };
+
+  let bgColor = null;
+  if (COLORED_BG_DIFFICULTIES.includes(difficulty)) {
+    // 글자 색과 같으면 글자가 안 보이고, 글자 뜻과 같으면 "배경을 고름"과 "뜻을 고름"이 섞인다
+    const rest = colors.filter((c) => c.color !== word.color && c.color !== ink.color);
+    if (rest.length) bgColor = pick(rest).color;
+  }
+  return { wordColor: word.color, inkColor: ink.color, congruent: same, bgColor };
 }
 
 /** 한 회차 문제 수 */
@@ -87,11 +101,12 @@ export function summarizeRound(answers) {
   return { total, done, avgReactionMs };
 }
 
-/** 판정: 보여준 카드 색이 글자 색과 같으면 정답. 글자 뜻을 고른 것인지도 알려준다. */
+/** 판정: 보여준 카드 색이 글자 색과 같으면 정답. 글자 뜻·배경색을 고른 것인지도 알려준다. */
 export function judge(question, color) {
   return {
     correct: color === question.inkColor,
     pickedWord: !question.congruent && color === question.wordColor,
+    pickedBg: question.bgColor != null && color === question.bgColor,
   };
 }
 

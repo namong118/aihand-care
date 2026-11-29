@@ -1,3 +1,4 @@
+import { PLAY_LEVEL, followMs } from './logic.js';
 import { describe, it, expect } from 'vitest';
 import {
   EXCHANGES, ALL_PAIRS, levelSpec, defaultLevel, otherHand, makeInstructions, samePair, instructionText,
@@ -46,7 +47,7 @@ describe('otherHand · samePair · instructionText', () => {
   it('지시 글자', () => {
     expect(instructionText({ give: 'right', receive: 'left' })).toBe('오른손으로 건네고, 왼손으로 받아요');
     expect(instructionText({ give: 'left', receive: 'left' })).toBe('왼손으로 건네고, 왼손으로 받아요');
-    expect(instructionText({ give: 'any', receive: 'same' })).toBe('편한 손으로 건네고, 같은 손으로 받아요');
+    expect(instructionText({ give: 'any', receive: 'same' })).toBe('로봇에게 공을 건네고, 다시 받아요');
   });
 });
 
@@ -145,5 +146,19 @@ describe('summarizeSession', () => {
     ];
     expect(summarizeSession(exchanges)).toEqual({ total: EXCHANGES, done: 2, skipped: 0, avgReactionMs: null });
     expect(summarizeSession([], 4)).toEqual({ total: 4, done: 0, skipped: 0, avgReactionMs: null });
+  });
+});
+
+describe('PLAY_LEVEL (한 가지로만, 2026-11-27)', () => {
+  it('화면에서 하는 단계는 1단계: 편한 손으로 건네고 같은 손으로 받기', () => {
+    expect(PLAY_LEVEL).toBe(1);
+    expect(makeInstructions(PLAY_LEVEL, 2)).toEqual([{ give: 'any', receive: 'same' }, { give: 'any', receive: 'same' }]);
+  });
+});
+
+describe('followMs (공 따라가기 시간)', () => {
+  it('보통 10초, 느리게 15초', () => {
+    expect(followMs('NORMAL')).toBe(10000);
+    expect(followMs('SLOW')).toBe(15000);
   });
 });

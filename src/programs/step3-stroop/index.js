@@ -78,6 +78,8 @@ async function playRound(ctx, screen, s) {
       congruent: q.congruent,
       picked: picked.color,
       pickedWord: result.pickedWord,
+      bg: q.bgColor, // 글자 뒤 배경색 (어려움, #127). 어두운 배경이면 null
+      pickedBg: result.pickedBg,
       inputVia: picked.via, // 'card' 색 카드 | 'button' 화면 버튼
     });
 

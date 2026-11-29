@@ -30,6 +30,12 @@ export const LEVELS = {
   3: { mode: 'random', hide: true },
 };
 
+/**
+ * 화면에서 하는 단계. 2026-11-27 실물 테스트 뒤 한 가지(1단계: 편한 손 → 같은 손)로만 한다.
+ * 단계 차이가 잘 느껴지지 않았다. 2·3단계 값은 다시 쓸 수 있게 남겨 두되 화면에서는 고르지 않는다
+ */
+export const PLAY_LEVEL = 1;
+
 /** 단계 값. 1~3이 아니면 1단계 */
 export function levelSpec(level) {
   return LEVELS[level] ?? LEVELS[1];
@@ -78,8 +84,12 @@ export function samePair(a, b) {
   return Boolean(a && b) && a.give === b.give && a.receive === b.receive;
 }
 
-/** 손 지시 한 줄 글자. 예: "오른손으로 건네고, 왼손으로 받아요", 1단계 "편한 손으로 건네고, 같은 손으로 받아요" */
+/**
+ * 손 지시 한 줄 글자. 예: "오른손으로 건네고, 왼손으로 받아요".
+ * 1단계(손을 정하지 않음)는 손 이름 없이 "로봇에게 공을 건네고, 다시 받아요" (2026-11-29 실물: "편한 손·같은 손"은 불필요)
+ */
 export function instructionText({ give, receive }) {
+  if (give === 'any') return '로봇에게 공을 건네고, 다시 받아요';
   return `${HAND_TEXT[give]}으로 건네고, ${HAND_TEXT[receive]}으로 받아요`;
 }
 
@@ -106,6 +116,15 @@ export const RECEIVE_POSES = ['PAPER', 'FOUR'];
 /** 받기 모양을 이만큼 유지하면 확정(ms). 손을 받친 채 오래 들고 있지 않아도 되게 짧게 */
 export function receiveHoldMs(speed) {
   return isSlow(speed) ? 800 : 500;
+}
+
+/**
+ * 공 따라가기(펌웨어 F5)가 켜졌을 때 공이 가까이 오기를 기다리는 최대 시간(ms).
+ * 그사이 공이 손 가까이 오면(BALL,NEAR) 또는 [공을 댔어요]를 누르면 바로 쥔다. 지나면 "셋, 둘, 하나" 뒤 쥔다.
+ * 손을 편 채 기다리는 시간이라 공을 쥐는 시간에는 들어가지 않는다
+ */
+export function followMs(speed) {
+  return isSlow(speed) ? 15000 : 10000;
 }
 
 /**
