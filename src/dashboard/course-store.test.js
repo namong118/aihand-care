@@ -11,7 +11,13 @@ describe('createCourseStore', () => {
     store.skip('C1', 2);
     store.skip('C1', 2); // 두 번 눌러도 한 번
     store.end('C1', { finished: true, endedAt: '2026-11-13T05:30:00.000Z' });
-    expect(store.get('C1')).toEqual({ id: 'C1', userId: null, plan: PLAN, skipped: [2], finished: true, endedAt: '2026-11-13T05:30:00.000Z' });
+    expect(store.get('C1')).toEqual({ id: 'C1', userId: null, plan: PLAN, skipped: [2], finished: true, endedAt: '2026-11-13T05:30:00.000Z', speed: null, difficulty: null });
+  });
+
+  it('코스 시작 때 진행 속도와 활동별 난이도를 저장한다 (보호자 앱 요약, 2026-11-29)', () => {
+    const store = createCourseStore({ storage: createMemoryStorage() });
+    store.start({ id: 'C1', plan: PLAN, speed: 'SLOW', difficulty: { 'step1-memory': 'hard', 'step4-coach': null } });
+    expect(store.get('C1')).toMatchObject({ speed: 'SLOW', difficulty: { 'step1-memory': 'hard', 'step4-coach': null } });
   });
 
   it('removeUser: 그분의 코스만 지운다 (사용자 지우기). 손님(null)은 지우지 않는다', () => {

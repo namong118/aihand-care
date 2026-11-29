@@ -462,7 +462,13 @@ function showCourseIntro() {
 
 function startCourse() {
   const id = newCourseId();
-  courseStore.start({ id, plan: coursePlan.map((s) => s.program), userId: who?.userId ?? null });
+  // 보호자 앱 요약용: 이 코스의 진행 속도와 활동별 난이도 (그분의 시작 단계 반영, 코스 중에는 바뀌지 않음).
+  // 난이도가 없는 활동(손운동)은 null
+  const hasDifficulty = new Set(LEVEL_ACTIVITIES.filter((a) => !a.challenge).map((a) => a.id));
+  const difficulty = Object.fromEntries(
+    coursePlan.map((s) => [s.program, hasDifficulty.has(s.program) ? settingsFor(s.program, settings, whoLevels()).difficulty : null]),
+  );
+  courseStore.start({ id, plan: coursePlan.map((s) => s.program), userId: who?.userId ?? null, speed: settings.speed, difficulty });
   course = { id, index: 0, bar: null };
   ctx.robot.hello().catch((err) => console.error('코스 시작 인사 오류', err));
   showStepIntro();

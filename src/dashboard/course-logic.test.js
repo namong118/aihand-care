@@ -18,6 +18,8 @@ import {
   reactionTrend,
   SUMMARY_VERSION,
   challengeText,
+  activityDifficulty,
+  courseSpeed,
 } from './course-logic.js';
 import course from '../data/course.json';
 import { CATALOG } from './catalog.js';
@@ -144,7 +146,22 @@ describe('summarizeCourse', () => {
     const s = summarizeCourse({ id, plan: PLAN, skipped: [], finished: true, endedAt: '2026-11-13T05:30:00.000Z' }, records);
     expect(s).toMatchObject({ version: SUMMARY_VERSION, courseId: id, date: '2026-11-13', startedAt: id, endedAt: '2026-11-13T05:30:00.000Z', finished: true });
     expect(s.activities.map((a) => a.status)).toEqual(['played', 'played', 'played', 'played']);
-    expect(s.activities[0]).toEqual({ order: 1, program: 'step4-coach', status: 'played', rounds: 1, total: 5, done: 4, skipped: 0, avgReactionMs: null, outcomes: null, routines: null });
+    expect(s.activities[0]).toEqual({ order: 1, program: 'step4-coach', status: 'played', rounds: 1, total: 5, done: 4, skipped: 0, avgReactionMs: null, outcomes: null, routines: null, difficulty: null });
+    expect(s.speed).toBeNull(); // 예전 코스: 진행 정보·기록 어디에도 속도가 없으면 null
+  });
+
+  it('보호자 앱용: 코스 시작 때 저장한 진행 속도와 활동별 난이도 (2026-11-29)', () => {
+    const meta = {
+      id,
+      plan: PLAN,
+      skipped: [],
+      finished: true,
+      speed: 'SLOW',
+      difficulty: { 'step4-coach': null, 'step2-rps': 'hard', 'step1-memory': 'easy', 'step3-stroop': 'normal' },
+    };
+    const s = summarizeCourse(meta, [rec('step4-coach', { course: c(1) })]);
+    expect(s.speed).toBe('SLOW');
+    expect(s.activities.map((a) => a.difficulty)).toEqual([null, 'hard', 'easy', 'normal']);
   });
 
   it('"한 번 더 하기"로 두 번 한 활동은 합치고, 반응 시간은 문제 수로 가중', () => {
@@ -401,5 +418,24 @@ describe('challengeText (도전 활동 한 판 기록 글)', () => {
       challengeText(r('challenge-count', { level: 1, end: 20, winner: 'robot' })),
     ];
     for (const t of texts) for (const w of ['점수', '정답률', '실패', '틀렸', '졌']) expect(t).not.toContain(w);
+  });
+});
+
+describe('activityDifficulty · courseSpeed (보호자 앱 요약, 2026-11-29)', () => {
+  const withDetail = (detail) => ({ detail });
+
+  it('진행 정보가 없는 예전 코스는 기록의 detail.difficulty·speed (마지막 회차 난이도)', () => {
+    const rounds = [withDetail({ difficulty: 'easy', speed: 'NORMAL' }), withDetail({ difficulty: 'hard' })];
+    expect(activityDifficulty({ id: 'x', plan: [] }, 'step1-memory', rounds)).toBe('hard');
+    expect(courseSpeed({ id: 'x', plan: [] }, rounds)).toBe('NORMAL');
+  });
+
+  it('진행 정보에 "난이도 없음"(null)으로 저장한 활동은 기록을 보지 않고 null', () => {
+    expect(activityDifficulty({ difficulty: { 'step4-coach': null } }, 'step4-coach', [withDetail({ difficulty: 'easy' })])).toBeNull();
+  });
+
+  it('알 수 없는 값은 버린다', () => {
+    expect(activityDifficulty({ difficulty: { a: 'weird' } }, 'b', [withDetail({ difficulty: 'weird' })])).toBeNull();
+    expect(courseSpeed({ speed: 'FAST' }, [withDetail({ speed: 'FAST' })])).toBeNull();
   });
 });
