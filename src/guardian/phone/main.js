@@ -37,7 +37,10 @@ const state = {
   view: 'home', // 'connect' | 'home' | 'settings' | 'day'
   day: null, // 회차 화면의 날짜 'YYYY-MM-DD'
   tab: 0, // 회차 탭 (그날 몇 번째 코스)
-  trend: 'step2-rps', // 모아 보기 "반응 시간 변화"에서 고른 활동
+  open: null, // 회차 화면에서 연 활동 id (null 이면 회차 첫 화면)
+  routine: null, // 손운동 활동 화면에서 고른 루틴 id
+  ins: 'fav', // 첫 화면 탭: 'fav' 좋아하시는 활동 | 'trend' 반응 시간 | 'rhythm' 참여 리듬
+  trend: 'step4-coach', // "반응 시간" 탭에서 고른 활동
   conn: null, // { code, name }
   demo: false,
   summaries: [],
@@ -56,7 +59,7 @@ function clearHash() {
 
 function start() {
   const parsed = parseHash(location.hash);
-  Object.assign(state, { view: 'home', day: null, tab: 0, notice: '', saved: false, connectError: '', month: monthOf(today()), loadedAt: null });
+  Object.assign(state, { view: 'home', day: null, tab: 0, open: null, routine: null, notice: '', saved: false, connectError: '', month: monthOf(today()), loadedAt: null });
 
   state.demo = parsed.kind === 'demo';
   if (state.demo) {
@@ -130,21 +133,43 @@ function connectManually({ code, name }) {
 
 /** 날짜를 누르면 회차 화면 (6-5 B). 휴대폰 뒤로 가기로 달력에 돌아올 수 있게 기록을 하나 쌓는다 */
 function openDay(date) {
-  Object.assign(state, { view: 'day', day: date, tab: 0, notice: '' });
+  Object.assign(state, { view: 'day', day: date, tab: 0, open: null, routine: null, notice: '' });
   history.pushState({ view: 'day', date }, '');
   render();
   window.scrollTo(0, 0);
 }
 
 function closeDay() {
-  Object.assign(state, { view: 'home', day: null, tab: 0 });
+  Object.assign(state, { view: 'home', day: null, tab: 0, open: null, routine: null });
   render();
 }
 
-// 휴대폰 뒤로 가기: 회차 화면이면 달력으로 (주소 # 가 바뀔 때는 hashchange 의 start 가 맡는다)
+/**
+ * 회차 화면에서 활동 열기·닫기 (null = 회차 첫 화면으로).
+ * 처음 열 때만 기록을 쌓아 휴대폰 뒤로 가기로 회차 첫 화면에 돌아오게 하고, 활동끼리 옮길 때는 바꿔 쓴다
+ */
+function openActivity(program) {
+  if (!program) {
+    if (history.state?.view === 'day' && history.state.open) history.back();
+    else {
+      Object.assign(state, { open: null, routine: null });
+      render();
+    }
+    return;
+  }
+  const entry = { view: 'day', date: state.day, open: program };
+  if (state.open) history.replaceState(entry, '');
+  else history.pushState(entry, '');
+  Object.assign(state, { open: program, routine: null });
+  render();
+  window.scrollTo(0, 0);
+}
+
+// 휴대폰 뒤로 가기: 활동 화면이면 회차 첫 화면, 회차 화면이면 달력으로 (주소 # 가 바뀔 때는 hashchange 의 start 가 맡는다)
 window.addEventListener('popstate', (e) => {
   if (e.state?.view === 'day' && state.conn) {
-    Object.assign(state, { view: 'day', day: e.state.date, tab: 0 });
+    const sameDay = state.day === e.state.date;
+    Object.assign(state, { view: 'day', day: e.state.date, tab: sameDay ? state.tab : 0, open: e.state.open ?? null, routine: null });
     render();
   } else if (state.view === 'day') {
     closeDay();
@@ -159,13 +184,25 @@ function render() {
       index: state.tab,
       routines,
       demo: state.demo,
+      open: state.open,
+      routine: state.routine,
       onTab: (i, focus) => {
         state.tab = i;
         render();
         if (focus) document.getElementById(`tab-${i}`)?.focus();
       },
+      onOpen: openActivity,
+      onRoutine: (id) => {
+        state.routine = id;
+        render();
+      },
       // 이 앱 안에서 연 화면이면 뒤로 가기와 같게, 아니면(새로고침 등) 그냥 달력으로
-      onBack: () => (history.state?.view === 'day' ? history.back() : closeDay()),
+      // 활동 화면에서 눌러도 바로 달력으로 (쌓인 기록 수만큼 뒤로)
+      onBack: () => {
+        const depth = history.state?.view === 'day' ? (history.state.open ? 2 : 1) : 0;
+        if (depth) history.go(-depth);
+        else closeDay();
+      },
     });
     return;
   }
@@ -219,6 +256,13 @@ function render() {
     range: monthRange(t),
     counts: countByDate(state.summaries),
     summaries: state.summaries,
+    routines,
+    insTab: state.ins,
+    onInsTab: (id) => {
+      state.ins = id;
+      render();
+      document.getElementById(`ins-${id}`)?.focus();
+    },
     trendProgram: state.trend,
     onTrend: (id) => {
       state.trend = id;
