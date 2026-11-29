@@ -380,6 +380,7 @@ ol.page-list li::before {
 .settings-person { display: flex; flex-direction: column; gap: 12px; padding: 16px 22px; border-radius: 20px; background: var(--c-page); }
 .settings-person-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
 .settings-person-head strong { font-size: 22px; font-weight: 600; min-width: 140px; }
+.settings-face { font-size: 20px; font-weight: 500; color: var(--c-text-sub); }
 .settings-person-head .btn-outline { margin-left: auto; }
 .settings-group { margin: 6px 0 0; font-size: 16px; font-weight: 700; color: var(--c-text-muted); }
 .settings-person .settings-label { min-width: 140px; }

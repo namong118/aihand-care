@@ -32,7 +32,11 @@ function peopleSection(people) {
   if (users.length === 0) {
     return h('p', { class: 'settings-levels' }, '등록한 분이 없어요. 사용자를 등록하면 그분마다 시작 단계를 정할 수 있어요.');
   }
-  const head = h('p', { class: 'settings-levels' }, '로그인한 분은 코스를 이 단계로 시작해요. 나의 시작 찾기를 다시 해도 바뀌어요.');
+  const head = h(
+    'p',
+    { class: 'settings-levels' },
+    '코스를 시작할 때 얼굴로 로그인한 분은 그분의 단계로 해요. [바꾸기]를 눌러 정하고, 나의 시작 찾기를 다시 해도 바뀌어요.',
+  );
   return [
     head,
     users.map((u) => {
@@ -55,7 +59,8 @@ function peopleSection(people) {
         h(
           'div',
           { class: 'settings-person-head' },
-          h('strong', {}, u.displayName),
+          // 호칭 + 얼굴 번호: 어느 분의 단계인지 사진(얼굴 번호)과 맞춰 볼 수 있게 (2026-11-29 실물)
+          h('strong', {}, u.displayName, h('span', { class: 'settings-face' }, u.faceId != null ? ` · 얼굴 ${u.faceId}번` : ' · 얼굴 없음')),
           h('span', { class: 'settings-levels' }, levelsText(levels)),
           headButton(open ? '닫기' : '바꾸기', () => onEdit(open ? null : u.userId)),
         ),
@@ -139,19 +144,24 @@ export function renderSettings(el, { open, settings, setSetting, close, openRegi
       'section',
       { class: 'page settings-page', 'aria-label': '설정' },
       pageHead('활동 전에 맞춰 두는 곳', '설정', headButton('닫기', close)),
+      // 사람별 시작 단계를 맨 위에 (2026-11-29 실물: 위 난이도가 누구 것인지 몰라 헷갈림, 7인치에서 이 칸이 아래로 밀려 안 보임).
+      // 로그인한 분은 코스를 아래 난이도 대신 그분의 시작 단계로 시작한다 (나의 시작 찾기 또는 여기서 정함)
+      people ? pageCard('등록한 분마다 시작 단계 (코스)', peopleSection(people)) : null,
       h(
         'div',
         { class: 'settings-grid' },
         pageCard(
-          '활동 맞춤',
+          '손님 · 하나만 해 보기',
           choiceRow('난이도', DIFFICULTIES, settings.difficulty, (v) => setSetting('difficulty', v)),
           choiceRow('진행 속도', SPEEDS, settings.speed, (v) => setSetting('speed', v)),
-          h('p', { class: 'settings-note' }, '로봇 동작 속도도 함께 바뀌어요. 손님과 하나만 해 보기는 이 난이도로 해요.'),
+          h(
+            'p',
+            { class: 'settings-note' },
+            '난이도는 손님과 하나만 해 보기에 써요. 진행 속도는 모든 분께 같고, 로봇 동작 속도도 함께 바뀌어요.',
+          ),
         ),
         tiles.length > 0 ? pageCard('사용자와 기록', h('div', { class: 'page-tiles' }, tiles)) : null,
       ),
-      // 로그인한 분은 코스를 위 난이도 대신 그분의 시작 단계로 시작한다 (나의 시작 찾기 또는 여기서 정함)
-      people ? pageCard('사람별 시작 단계', peopleSection(people)) : null,
     ),
   );
 }
