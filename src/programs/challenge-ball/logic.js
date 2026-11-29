@@ -84,8 +84,12 @@ export function samePair(a, b) {
   return Boolean(a && b) && a.give === b.give && a.receive === b.receive;
 }
 
-/** 손 지시 한 줄 글자. 예: "오른손으로 건네고, 왼손으로 받아요", 1단계 "편한 손으로 건네고, 같은 손으로 받아요" */
+/**
+ * 손 지시 한 줄 글자. 예: "오른손으로 건네고, 왼손으로 받아요".
+ * 1단계(손을 정하지 않음)는 손 이름 없이 "로봇에게 공을 건네고, 다시 받아요" (2026-11-29 실물: "편한 손·같은 손"은 불필요)
+ */
 export function instructionText({ give, receive }) {
+  if (give === 'any') return '로봇에게 공을 건네고, 다시 받아요';
   return `${HAND_TEXT[give]}으로 건네고, ${HAND_TEXT[receive]}으로 받아요`;
 }
 

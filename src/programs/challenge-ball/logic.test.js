@@ -47,7 +47,7 @@ describe('otherHand · samePair · instructionText', () => {
   it('지시 글자', () => {
     expect(instructionText({ give: 'right', receive: 'left' })).toBe('오른손으로 건네고, 왼손으로 받아요');
     expect(instructionText({ give: 'left', receive: 'left' })).toBe('왼손으로 건네고, 왼손으로 받아요');
-    expect(instructionText({ give: 'any', receive: 'same' })).toBe('편한 손으로 건네고, 같은 손으로 받아요');
+    expect(instructionText({ give: 'any', receive: 'same' })).toBe('로봇에게 공을 건네고, 다시 받아요');
   });
 });
 

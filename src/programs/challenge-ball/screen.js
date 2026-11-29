@@ -1,6 +1,8 @@
 // 공 주고받기 화면 그리기. 진행·판단은 하지 않고 보여주기만 한다.
 // 모양은 styles.css "활동 화면 공통"(act-*) 클래스.
-// 손은 그림 없이 "편한 손"·"같은 손" 글자로 크게 보여 준다 (색이나 그림만으로 구분하지 않음).
+// 손은 그림 없이 "오른손"·"왼손" 글자로 크게 보여 준다 (색이나 그림만으로 구분하지 않음).
+// 지금 쓰는 1단계(손을 정하지 않음)는 손 칸을 그리지 않는다 (2026-11-29 실물: "편한 손 → 같은 손"은 불필요하고 화면이 넘쳐 스크롤이 생김).
+// 건네기·받기 차례에는 오른쪽에 내 손 캠 화면을 둔다.
 // 단계는 하나뿐이다 (2026-11-27 실물 테스트): 단계 고르기·"N단계" 표시가 없다.
 
 import { h, button, message, firstOnly } from '../../ui/components.js';
@@ -73,13 +75,14 @@ export function createScreen(container, hand = null) {
    *   repeat: true 인 버튼([다시 보기])은 화면을 넘기지 않으므로 여러 번 눌러도 되고, 다른 버튼을 막지 않는다
    */
   function stage({ level, index, count, pair, hidden, active, prompt, sub, buttons = [] }) {
-    panel = h('div', {}, handPanel(pair, { hidden, active }));
+    // 손을 정하지 않는 1단계('any')는 손 칸 없이 안내 글자만
+    panel = pair.give === 'any' ? null : h('div', {}, handPanel(pair, { hidden, active }));
     promptEl = h('p', { class: 'act-prompt', style: { padding: '8px 0' }, 'aria-live': 'polite' }, prompt ?? '');
     const moving = buttons.filter((b) => !b.repeat);
     const once = firstOnly(...moving.map((b) => b.onClick));
     const handlers = buttons.map((b) => (b.repeat ? b.onClick : once[moving.indexOf(b)]));
-    // 받을 차례에만 오른쪽에 내 손 캠 화면 (웹캠으로 받는 손을 보므로, 2026-11-27 실물 테스트)
-    const nextCam = active === 'receive' ? camBox(hand) : null;
+    // 건네기·받기 차례에 오른쪽에 내 손 캠 화면 (받기는 웹캠으로 손을 본다, 2026-11-27·29 실물 테스트)
+    const nextCam = active === 'give' || active === 'receive' ? camBox(hand) : null;
     const main = [
       panel,
       h(
@@ -113,7 +116,7 @@ export function createScreen(container, hand = null) {
           'div',
           { class: 'act-card' },
           h('p', { class: 'act-question', style: { 'font-size': '40px' } }, '공 주고받기'),
-          h('p', { class: 'act-text' }, '편한 손으로 로봇에게 공을 건네고, 로봇이 펴 주는 공을 같은 손으로 받아 보세요. 공 하나를 준비해 주세요.'),
+          h('p', { class: 'act-text' }, '로봇에게 공을 건네고, 로봇이 펴 주는 공을 손으로 받아 보세요. 공 하나를 준비해 주세요.'),
         ),
         h('div', { class: 'row' }, button('시작하기', start)),
       );

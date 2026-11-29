@@ -236,7 +236,7 @@ async function playSession(ctx, screen, s, level) {
         // 2026-11-27 실물 테스트: 엄지·검지 쪽에 대야 잘 잡고, 일찍 떼면 다 쥐기 전에 떨어진다
         sub: spec.hide
           ? '기억한 손으로 공을 로봇 엄지와 검지 사이에 대 주세요. 로봇이 다 쥘 때까지 떼지 마세요.'
-          : `${HAND_TEXT[pair.give]}으로 공을 로봇 엄지와 검지 사이에 대 주세요. 로봇이 다 쥘 때까지 떼지 마세요.`,
+          : `${pair.give === 'any' ? '' : `${HAND_TEXT[pair.give]}으로 `}공을 로봇 엄지와 검지 사이에 대 주세요. 로봇이 다 쥘 때까지 떼지 마세요.`,
         buttons: [{ label: '공을 댔어요', onClick: sender(s, 'placed') }, replayBtn, stopBtn].filter(Boolean),
       });
       await robot(ctx.robot.showPose('PAPER'));
@@ -271,7 +271,9 @@ async function playSession(ctx, screen, s, level) {
         hidden: spec.hide,
         active: 'receive',
         prompt: '손을 펴서 받쳐 주세요',
-        sub: spec.hide ? '기억한 손을 펴서 로봇 손 아래에 받쳐 주세요.' : `${HAND_TEXT[pair.receive]}을 펴서 로봇 손 아래에 받쳐 주세요.`,
+        sub: spec.hide
+          ? '기억한 손을 펴서 로봇 손 아래에 받쳐 주세요.'
+          : `${pair.receive === 'same' ? '손' : HAND_TEXT[pair.receive]}을 펴서 로봇 손 아래에 받쳐 주세요.`,
         buttons: [{ label: '손을 받쳤어요', onClick: sender(s, 'received') }, replayBtn, stopBtn].filter(Boolean),
       });
       r = await waitReceive(ctx, screen, s, speed);
