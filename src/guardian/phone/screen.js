@@ -730,9 +730,10 @@ function reportCourse(course, routines, label) {
 
 /**
  * 날짜별 보고서 (인쇄 전용 칸에 그린다, 화면에는 보이지 않는다).
- * props: { name(호칭), date, courses(먼저 한 것부터), routines, createdAt(만든 날 'YYYY-MM-DD') }
+ * props: { name(호칭), date, courses(먼저 한 것부터), routines, createdAt(만든 날 'YYYY-MM-DD'), demo(예시 화면) }
+ * demo 면 머리말에 "예시(가상 인물)"를 붙인다 — 예시 PDF 가 실제 기록처럼 돌아다니지 않게 (#176 리뷰)
  */
-export function renderReport(root, { name, date, courses, routines, createdAt }) {
+export function renderReport(root, { name, date, courses, routines, createdAt, demo = false }) {
   const many = courses.length > 1;
   root.replaceChildren(
     h(
@@ -741,8 +742,9 @@ export function renderReport(root, { name, date, courses, routines, createdAt })
       h(
         'header',
         { class: 'report-head' },
-        h('p', { class: 'app-name' }, '손잇다 활동 기록'),
+        h('p', { class: 'app-name' }, demo ? '손잇다 활동 기록 · 예시(가상 인물)' : '손잇다 활동 기록'),
         h('h1', {}, `${name ? `${name} · ` : ''}${dayTitle(date)}`),
+        demo ? h('p', { class: 'report-demo', role: 'note' }, '예시 화면에서 만든 보고서예요. 가상 인물의 기록이고 실제 기록이 아니에요.') : null,
         h('p', { class: 'sub-note' }, `이날 ${courses.length}번 함께하셨어요 · ${createdAt} 만듦`),
       ),
       courses.map((c, i) => reportCourse(c, routines, many ? `${i + 1}번째 · ${timeText(c.startedAt)}` : null)),

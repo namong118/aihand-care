@@ -572,9 +572,10 @@ export function shortDate(date) {
 
 /**
  * 보고서 파일 이름 (인쇄 → PDF로 저장할 때 브라우저가 문서 제목을 파일 이름으로 쓴다).
- * '손잇다 활동 기록 2026-11-24 순자 님'. 파일 이름에 쓸 수 없는 글자는 뺀다
+ * '손잇다 활동 기록 2026-11-24 순자 님'. 파일 이름에 쓸 수 없는 글자는 뺀다.
+ * demo(예시 화면 #demo)면 '손잇다 활동 기록 (예시) …' — 가상 인물 기록이 실제 기록처럼 돌아다니지 않게
  */
-export function reportTitle(name, date) {
+export function reportTitle(name, date, demo = false) {
   const who = cleanDisplayName(name).replace(/[\\/:*?"<>|]/g, '');
-  return `손잇다 활동 기록 ${date}${who ? ` ${who}` : ''}`;
+  return `손잇다 활동 기록${demo ? ' (예시)' : ''} ${date}${who ? ` ${who}` : ''}`;
 }

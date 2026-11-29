@@ -165,8 +165,9 @@ function printReport(date) {
     courses: coursesOn(state.summaries, date),
     routines,
     createdAt: today(),
+    demo: state.demo, // 예시 화면(#demo)이면 보고서에 "예시(가상 인물)" 표시
   });
-  document.title = reportTitle(state.conn?.name, date);
+  document.title = reportTitle(state.conn?.name, date, state.demo);
   printing = true;
   // 그린 다음에 연다 (바로 부르면 빈 종이가 인쇄될 수 있다)
   setTimeout(() => {
@@ -181,14 +182,17 @@ function printReport(date) {
 let printing = false; // 보고서 인쇄 창이 열려 있는 중 (끝났을 때 한 번만 알림)
 
 /**
- * 인쇄 창이 닫히면: 문서 제목·인쇄 칸을 되돌리고 위쪽 알림을 띄운다.
+ * 인쇄 창이 닫히면: 문서 제목을 되돌리고 위쪽 알림을 띄운다.
  * 브라우저는 저장했는지 취소했는지 알려 주지 않아서, 알림은 두 경우 모두 맞는 말로 쓴다
+ *
+ * 인쇄 칸(printRoot)은 비우지 않는다: 안드로이드 Chrome·삼성 인터넷·iOS 는 인쇄 창이 떠 있는 동안
+ * afterprint 를 먼저 보내는 경우가 있어서, 여기서 비우면 빈 PDF 가 나올 수 있다 (#176 리뷰).
+ * 인쇄 칸은 화면에서 늘 숨겨져 있고(phone.css), 다음 printReport 가 새 보고서로 덮어쓴다
  */
 function finishPrint() {
   if (!printing) return;
   printing = false;
   document.title = APP_TITLE;
-  printRoot.replaceChildren();
   // 저장·취소를 알 수 없으니 두 경우 모두 맞는 말로 (완료라고 단정하지 않는다)
   showToast('보고서 인쇄 창을 닫았어요', 'PDF로 저장했다면 "파일" 앱이나 다운로드에서 볼 수 있어요. 저장하지 않았다면 "보고서 받기"를 다시 눌러 주세요.');
 }
