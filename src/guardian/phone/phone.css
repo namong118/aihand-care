@@ -821,6 +821,10 @@ p {
   font-size: 22px;
 }
 
+.act-level {
+  margin: 0;
+}
+
 .act-long {
   font-weight: 700;
   word-break: keep-all;

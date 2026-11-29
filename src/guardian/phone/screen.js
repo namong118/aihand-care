@@ -11,6 +11,7 @@ import {
   timeText,
   orderedActivities,
   courseInfo,
+  difficultyText,
   cheerText,
   radarData,
   recordText,
@@ -425,7 +426,7 @@ export function renderSettings(root, { conn, codeText, saved, onSaveName, onDisc
 
 // ---- 회차 화면 (2026-11-29 대시보드 목업) ----
 // 첫 화면: 회차 정보 → 응원 문구 → 방사형 (활동 이름을 누르면 그 활동 화면)
-// 활동 화면: 활동 칩 → 제목 → 막대 + 숫자 칸 → (손운동) 루틴 탭 → 함께 해 볼 거리. 회차 정보·응원 문구·회차 탭은 숨긴다
+// 활동 화면: 활동 칩 → 제목 → (있으면) 난이도 → 막대 + 숫자 칸 → (손운동) 루틴 탭 → 함께 해 볼 거리. 회차 정보·응원 문구·회차 탭은 숨긴다
 
 const POSE_CODE = Object.fromEntries(poses.map((p) => [p.name, p.code]));
 
@@ -604,9 +605,17 @@ function activityView(course, program, { routines, routine, onOpen, onRoutine })
       return h('button', { type: 'button', class: `chip ${pi.color}`, 'aria-pressed': String(x.program === program), disabled: x.status !== 'played', onClick: () => onOpen(x.program) }, pi.name);
     }),
   );
+  // 난이도: 활동마다 다르다 (손운동은 없음). 회차 정보 칸과 같은 모양, 글자로만 (칭찬·단계 비교 없음, 결정 3·6번)
+  const level = difficultyText(a);
   return [
     chips,
-    h('div', { class: 'act-head' }, h('h2', {}, info.tag ? h('span', { class: `pill ${info.color}` }, info.tag) : null, info.name), h('p', { class: 'act-long' }, recordText(a).long)),
+    h(
+      'div',
+      { class: 'act-head' },
+      h('h2', {}, info.tag ? h('span', { class: `pill ${info.color}` }, info.tag) : null, info.name),
+      level ? h('dl', { class: 'kv act-level' }, h('dt', { class: 'k' }, '난이도'), h('dd', {}, level)) : null,
+      h('p', { class: 'act-long' }, recordText(a).long),
+    ),
     columnsCard(a, info.color),
     program === 'step4-coach' ? routineCard(a, routines, routine, onRoutine, info.color) : null,
     ideaCard(a),
