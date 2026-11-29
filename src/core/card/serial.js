@@ -12,7 +12,7 @@
 // - 표에 없는 태그 번호는 무시하고 console.warn.
 // - 모양은 mock.js 와 같다: { kind: 'serial', onCard(cb), onNumber(cb), onFace(cb) }
 //
-// [검증 필요] 종이 카드로 인식 거리·조명 확인 전 (docs/hardware-check.md 4번, docs/cards.md 4번)
+// 종이 카드 인식은 2026-11-27 실물 확인 (docs/hardware-check.md 6번). 인식 거리·각도는 따로 재지 않았다
 
 import { tagIdToColor } from './cards.js';
 import tags from './tags.json';
