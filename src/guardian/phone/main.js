@@ -182,14 +182,15 @@ let printing = false; // 보고서 인쇄 창이 열려 있는 중 (끝났을 �
 
 /**
  * 인쇄 창이 닫히면: 문서 제목·인쇄 칸을 되돌리고 위쪽 알림을 띄운다.
- * 브라우저는 저장했는지 취소했는지 알려 주지 않아서, 취소해도 같은 알림이 뜬다
+ * 브라우저는 저장했는지 취소했는지 알려 주지 않아서, 알림은 두 경우 모두 맞는 말로 쓴다
  */
 function finishPrint() {
   if (!printing) return;
   printing = false;
   document.title = APP_TITLE;
   printRoot.replaceChildren();
-  showToast('보고서 받기 완료!', '저장한 PDF는 "파일" 앱이나 다운로드에서 볼 수 있어요.');
+  // 저장·취소를 알 수 없으니 두 경우 모두 맞는 말로 (완료라고 단정하지 않는다)
+  showToast('보고서 인쇄 창을 닫았어요', 'PDF로 저장했다면 "파일" 앱이나 다운로드에서 볼 수 있어요. 저장하지 않았다면 "보고서 받기"를 다시 눌러 주세요.');
 }
 
 window.addEventListener('afterprint', finishPrint);
@@ -209,7 +210,7 @@ let toastTimer = null;
 function showToast(title, sub = '') {
   toast.replaceChildren();
   const t = document.createElement('b');
-  t.textContent = `✓ ${title}`;
+  t.textContent = title;
   toast.append(t);
   if (sub) {
     const p = document.createElement('span');
@@ -218,7 +219,7 @@ function showToast(title, sub = '') {
   }
   toast.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (toast.hidden = true), 4000);
+  toastTimer = setTimeout(() => (toast.hidden = true), 6000); // 두 줄 안내라 조금 길게
 }
 
 /**
