@@ -23,7 +23,7 @@
 | `CAM,NUM` | WonderCam을 숫자 인식 모드로 바꾼다 (숫자 카드 1~5, STEP 1) | `CAM,TAG`와 같음 | 미확인 (F3) |
 | `CAM,FACE` | WonderCam을 얼굴 인식 모드로 바꾼다 (얼굴 로그인) | `CAM,TAG`와 같음 | 확인됨 (F4 Serial Terminal, 2026-11-15). 태그→얼굴 0.37초 (FACE1) |
 | `CAM,COLOR` | WonderCam을 색 인식 모드로 바꾼다 (공 따라가기). 이 모드에서는 보내는 줄이 없다 | `CAM,TAG`와 같음 | 확인됨 (F5, 2026-11-29 실물, `docs/hardware-check.md` 부록 13) |
-| `TRACK,ON` / `TRACK,OFF` | 공 따라가기 켜기·끄기. 켜져 있으면 펌웨어가 0.1초마다 Color ID 1(공)의 가로 위치를 읽고, 화면 가운데(150~170) 밖이면 손목(6번)을 (벗어난 픽셀 × 0.06)°씩 돌린다 (공식 예제 6.13 Color Tracking, 카메라가 손목과 함께 돈다). 끄면 손목은 그 자리. 30초 지나면 저절로 꺼짐. 공이 손 가까이 오면 스스로 멈추고 `BALL,NEAR` | `DONE,TRACK` / 색 모드가 아니면 `ERR,CAM_MODE` | `TRACK,ON` 확인됨 (F5, 2026-11-29 실물, `docs/hardware-check.md` 부록 13). `TRACK,OFF`·30초 저절로 꺼짐은 미확인 |
+| `TRACK,ON` / `TRACK,OFF` | 공 따라가기 켜기·끄기. 켜져 있으면 펌웨어가 0.1초마다 Color ID 1(공)의 가로 위치를 읽고, 화면 가운데(150~170) 밖이면 손목(6번)을 (벗어난 픽셀 × 0.06)°씩 돌린다 (공식 예제 6.13 Color Tracking, 카메라가 손목과 함께 돈다). 끄면 손목은 그 자리. 30초 지나면 저절로 꺼짐. 공이 손 가까이 오면 스스로 멈추고 `BALL,NEAR` | `DONE,TRACK` / 색 모드가 아니면 `ERR,CAM_MODE` | `TRACK,ON`·`TRACK,OFF` 확인됨 (F5, 2026-11-29 실물, `docs/hardware-check.md` 부록 13). 30초 저절로 꺼짐은 미확인 |
 
 - 웹은 `CAM` 명령을 직접 부르지 않는다. `core/card`가 프로그램의 구독(`onCard` / `onNumber` / `onFace`)에 맞춰 알아서 보낸다 (아래 "카메라 모드").
 - 카메라 모드가 실패(`ERR,NO_CAM`, `ERR,CAM_MODE`)하면 펌웨어는 모드 없음이 되어 `TAG`·`NUM`·`FACE` 줄을 보내지 않는다.
