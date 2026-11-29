@@ -26,7 +26,7 @@ const CHALLENGE_CHOICES = [
  * 사람마다 한 줄(호칭 + 지금 단계 + [바꾸기]), [바꾸기]를 누른 분만 활동별 고르기가 열린다.
  */
 function peopleSection(people) {
-  const { users, levelsOf, activities, editing, onEdit, onSetLevel } = people;
+  const { users, levelsOf, activities, editing, onEdit, onSetLevel, onClearLevels = null } = people;
   // 기본 활동. null = 정하지 않음 → 위 난이도
   const basicChoices = [{ value: null, label: '홈 설정대로' }, ...DIFFICULTIES];
   if (users.length === 0) {
@@ -65,6 +65,10 @@ function peopleSection(people) {
               pick(activities.filter((a) => !a.challenge)),
               h('p', { class: 'settings-group' }, '도전 활동'),
               pick(activities.filter((a) => a.challenge)),
+              // 한 번에 모두 "홈 설정대로"로 (시연 리허설 뒤 나의 시작 찾기를 처음처럼 보여 주려고, 2026-11-29)
+              onClearLevels && Object.keys(levels).length > 0
+                ? h('div', { class: 'row' }, button('모두 비우기', () => onClearLevels(u.userId), { variant: 'secondary' }))
+                : null,
             ]
           : null,
       );
@@ -117,7 +121,8 @@ function choiceRow(title, list, current, onPick, label = title) {
  *   openForget: 사용자 지우기 화면(forget.js)으로. 없으면 버튼을 그리지 않는다
  *   people: 사람별 시작 단계 (없으면 그리지 않는다)
  *     { users: [{ userId, displayName }], levelsOf(userId), activities: [{ id, name, challenge }],
- *       editing: 바꾸는 중인 userId | null, onEdit(userId | null), onSetLevel(userId, 활동 id, 단계 | null) }
+ *       editing: 바꾸는 중인 userId | null, onEdit(userId | null), onSetLevel(userId, 활동 id, 단계 | null),
+ *       onClearLevels(userId): 그분 단계 모두 지우기 (없으면 버튼을 그리지 않는다) }
  */
 export function renderSettings(el, { open, settings, setSetting, close, openRegister, openForget = null, openResults = null, people = null }) {
   el.innerHTML = '';

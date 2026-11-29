@@ -130,6 +130,11 @@ function updateSettings() {
         levelStore.set(userId, { [id]: level });
         updateSettings();
       },
+      // 그분의 시작 단계를 모두 지운다 (저장된 활동 모두 null = 홈 설정대로)
+      onClearLevels: (userId) => {
+        levelStore.set(userId, Object.fromEntries(Object.keys(levelStore.get(userId)).map((id) => [id, null])));
+        updateSettings();
+      },
     },
   });
 }
