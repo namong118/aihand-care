@@ -13,7 +13,7 @@
 // 등록된 분이 없거나, 얼굴을 등록한 분이 없어도 호칭 버튼부터 보여 준다.
 
 import { startFace, trackFace, judgeFace } from './logic.js';
-import { createUserStore, makeUser } from './users.js';
+import { createUserStore, makeUser, freeNameSuggestions } from './users.js';
 import { freeFaceIds, checkRegistered } from './register.js';
 import { createScreen } from './screen.js';
 import { createRegisterScreen } from './register-screen.js';
@@ -180,7 +180,7 @@ export default {
           if (withFace) learn(raw);
           else save(raw, null);
         },
-        { value, error },
+        { value, error, suggestions: freeNameSuggestions(store.list()) },
       );
     };
 
