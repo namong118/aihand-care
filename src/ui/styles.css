@@ -780,6 +780,14 @@ input[type='text'] {
   paint-order: stroke fill;
 }
 
+/* STEP 3 묻는 말 "이 글자는 무슨 색깔인가요?": 진행 칩 옆에 크게 (2026-11-29 실물, 7인치에서 18px 칩은 작음) */
+.stroop-ask {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--c-text);
+}
+
 /* STEP 4 유지 게이지 (숫자 글자도 함께 표시) */
 .gauge {
   height: 24px;

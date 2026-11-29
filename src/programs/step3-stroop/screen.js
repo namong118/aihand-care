@@ -56,7 +56,8 @@ export function createScreen(container, colors) {
           'div',
           { class: 'act-head' },
           h('span', { class: 'act-progress', 'aria-label': `${count}문제 중 ${index}번째` }, `문제 ${index} / ${count}`),
-          h('span', { class: 'act-tag' }, '이 글자는 무슨 색깔인가요?'),
+          // 묻는 말은 크게 (2026-11-29 실물: 7인치 화면에서 작은 칩 글자가 잘 안 보임)
+          h('span', { class: 'stroop-ask' }, '이 글자는 무슨 색깔인가요?'),
         ),
         h(
           'div',
