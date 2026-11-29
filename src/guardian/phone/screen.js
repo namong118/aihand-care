@@ -729,40 +729,24 @@ function reportCourse(course, routines, label) {
 }
 
 /**
- * 날짜별 보고서 화면. 위 도구 줄(화면에만)과 보고서 본문(인쇄되는 부분).
- * props: { name(호칭), date, courses(먼저 한 것부터), routines, createdAt(만든 날 'YYYY-MM-DD'), demo, onPrint, onBack }
+ * 날짜별 보고서 (인쇄 전용 칸에 그린다, 화면에는 보이지 않는다).
+ * props: { name(호칭), date, courses(먼저 한 것부터), routines, createdAt(만든 날 'YYYY-MM-DD') }
  */
-export function renderReport(root, { name, date, courses, routines, createdAt, demo, onPrint, onBack }) {
+export function renderReport(root, { name, date, courses, routines, createdAt }) {
   const many = courses.length > 1;
   root.replaceChildren(
     h(
-      'main',
-      { class: 'page report-page' },
+      'article',
+      { class: 'report' },
       h(
-        'div',
-        { class: 'report-tools no-print' },
-        h('div', { class: 'top' }, h('div', {}, appName(), h('h1', {}, '보고서')), h('button', { type: 'button', class: 'btn small', onClick: onBack }, '← 돌아가기')),
-        h('button', { type: 'button', class: 'btn primary', onClick: onPrint }, 'PDF로 저장하기'),
-        h(
-          'p',
-          { class: 'sub-note' },
-          '인쇄 창이 열리면 프린터를 "PDF로 저장"으로 고르세요. 아이폰은 공유 버튼 → 프린트 → 미리보기를 두 손가락으로 벌리면 PDF로 저장할 수 있어요. 파일에는 어르신 호칭과 활동 기록이 담겨 있으니 보낼 때 받는 분을 확인해 주세요.',
-        ),
-        demo ? h('p', { class: 'banner', role: 'note' }, '예시 화면이에요. 가상 인물 순자 님의 기록이에요.') : null,
+        'header',
+        { class: 'report-head' },
+        h('p', { class: 'app-name' }, '손잇다 활동 기록'),
+        h('h1', {}, `${name ? `${name} · ` : ''}${dayTitle(date)}`),
+        h('p', { class: 'sub-note' }, `이날 ${courses.length}번 함께하셨어요 · ${createdAt} 만듦`),
       ),
-      h(
-        'article',
-        { class: 'report' },
-        h(
-          'header',
-          { class: 'report-head' },
-          h('p', { class: 'app-name' }, '손잇다 활동 기록'),
-          h('h1', {}, `${name ? `${name} · ` : ''}${dayTitle(date)}`),
-          h('p', { class: 'sub-note' }, `이날 ${courses.length}번 함께하셨어요 · ${createdAt} 만듦`),
-        ),
-        courses.map((c, i) => reportCourse(c, routines, many ? `${i + 1}번째 · ${timeText(c.startedAt)}` : null)),
-        h('footer', { class: 'report-foot' }, '손잇다는 교육·체험용 활동 도구예요. 이 기록은 함께한 활동을 센 것이고, 진단이나 평가가 아니에요.'),
-      ),
+      courses.map((c, i) => reportCourse(c, routines, many ? `${i + 1}번째 · ${timeText(c.startedAt)}` : null)),
+      h('footer', { class: 'report-foot' }, '손잇다는 교육·체험용 활동 도구예요. 이 기록은 함께한 활동을 센 것이고, 진단이나 평가가 아니에요.'),
     ),
   );
 }

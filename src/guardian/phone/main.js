@@ -35,8 +35,8 @@ const root = document.getElementById('app');
 const today = () => localDate(new Date().toISOString());
 
 const state = {
-  view: 'home', // 'connect' | 'home' | 'settings' | 'day' | 'report'
-  day: null, // 회차 화면·보고서의 날짜 'YYYY-MM-DD'
+  view: 'home', // 'connect' | 'home' | 'settings' | 'day'
+  day: null, // 회차 화면의 날짜 'YYYY-MM-DD'
   picking: false, // 첫 화면에서 보고서 만들 날짜를 고르는 중
   tab: 0, // 회차 탭 (그날 몇 번째 코스)
   open: null, // 회차 화면에서 연 활동 id (null 이면 회차 첫 화면)
@@ -148,34 +148,38 @@ function closeDay() {
 
 const APP_TITLE = document.title;
 
-/**
- * 날짜별 보고서 열기 (첫 화면 날짜 고르기, 회차 화면 "보고서 받기").
- * 보고서 화면을 보여 준 뒤 인쇄 창을 연다 (인쇄 → PDF로 저장). 휴대폰 뒤로 가기로 돌아온다
- */
-function openReport(date) {
-  const from = state.view;
-  Object.assign(state, { view: 'report', day: date, picking: false, notice: '' });
-  history.pushState({ view: 'report', date, from }, '');
-  render();
-  window.scrollTo(0, 0);
-  printReport();
-}
+// 보고서는 화면에 따로 띄우지 않는다: 보이지 않는 칸(#print-root)에 그려 두고 인쇄할 때만 그것을 쓴다
+// (phone.css @media print). 그래서 보던 화면(달력·회차 화면) 위에 인쇄 창만 뜬다
+const printRoot = document.createElement('div');
+printRoot.id = 'print-root';
+document.body.append(printRoot);
 
-/** 인쇄 창 열기. 문서 제목을 보고서 이름으로 바꿔 PDF 파일 이름이 되게 하고, 인쇄가 끝나면 되돌린다 */
-function printReport() {
-  document.title = reportTitle(state.conn?.name, state.day);
-  // 화면이 다 그려진 다음에 연다 (바로 부르면 빈 화면이 인쇄될 수 있다)
+/**
+ * 날짜별 보고서 인쇄 (첫 화면 날짜 고르기, 회차 화면 "보고서 받기") → 인쇄 창에서 "PDF로 저장".
+ * 문서 제목을 보고서 이름으로 바꿔 PDF 파일 이름이 되게 하고, 인쇄가 끝나면 되돌린다
+ */
+function printReport(date) {
+  renderReport(printRoot, {
+    name: state.conn?.name ?? '',
+    date,
+    courses: coursesOn(state.summaries, date),
+    routines,
+    createdAt: today(),
+  });
+  document.title = reportTitle(state.conn?.name, date);
+  // 그린 다음에 연다 (바로 부르면 빈 종이가 인쇄될 수 있다)
   setTimeout(() => {
     try {
       window.print();
     } catch (err) {
       console.warn(`${TAG} 인쇄 창을 열지 못했어요`, err);
     }
-  }, 300);
+  }, 100);
 }
 
 window.addEventListener('afterprint', () => {
   document.title = APP_TITLE;
+  printRoot.replaceChildren();
 });
 
 /**
@@ -201,38 +205,16 @@ function openActivity(program) {
 
 // 휴대폰 뒤로 가기: 활동 화면이면 회차 첫 화면, 회차 화면이면 달력으로 (주소 # 가 바뀔 때는 hashchange 의 start 가 맡는다)
 window.addEventListener('popstate', (e) => {
-  document.title = APP_TITLE;
-  if (e.state?.view === 'report' && state.conn) {
-    Object.assign(state, { view: 'report', day: e.state.date });
-    render();
-  } else if (e.state?.view === 'day' && state.conn) {
+  if (e.state?.view === 'day' && state.conn) {
     const sameDay = state.day === e.state.date;
     Object.assign(state, { view: 'day', day: e.state.date, tab: sameDay ? state.tab : 0, open: e.state.open ?? null, routine: null });
     render();
-  } else if (state.view === 'day' || state.view === 'report') {
+  } else if (state.view === 'day') {
     closeDay();
   }
 });
 
 function render() {
-  if (state.view === 'report' && state.conn) {
-    renderReport(root, {
-      name: state.conn.name,
-      date: state.day,
-      courses: coursesOn(state.summaries, state.day),
-      routines,
-      createdAt: today(),
-      demo: state.demo,
-      onPrint: printReport,
-      // 이 앱 안에서 연 보고서면 뒤로 가기와 같게 (첫 화면 또는 회차 화면으로), 아니면 첫 화면
-      onBack: () => {
-        if (history.state?.view === 'report') history.back();
-        else closeDay();
-      },
-    });
-    return;
-  }
-
   if (state.view === 'day' && state.conn) {
     renderDay(root, {
       title: dayTitle(state.day),
@@ -248,7 +230,7 @@ function render() {
         if (focus) document.getElementById(`tab-${i}`)?.focus();
       },
       onOpen: openActivity,
-      onReport: () => openReport(state.day),
+      onReport: () => printReport(state.day),
       onRoutine: (id) => {
         state.routine = id;
         render();
@@ -349,8 +331,11 @@ function render() {
     },
     onOpenDay: (date) => {
       state.month = monthOf(date);
-      if (state.picking) openReport(date);
-      else openDay(date);
+      if (state.picking) {
+        state.picking = false;
+        render();
+        printReport(date);
+      } else openDay(date);
     },
     onSettings: () => {
       state.view = 'settings';

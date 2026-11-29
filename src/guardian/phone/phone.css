@@ -1005,11 +1005,10 @@ p {
   cursor: default;
 }
 
-/* ---- 날짜별 보고서 (화면) ---- */
-.report-tools {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+/* ---- 날짜별 보고서 ----
+   화면에서는 숨긴 칸(#print-root)에 그려 두고, 인쇄할 때만 앱 화면 대신 보인다 */
+#print-root {
+  display: none;
 }
 
 .report {
@@ -1099,13 +1098,13 @@ p {
     print-color-adjust: exact;
   }
 
-  .no-print {
+  /* 인쇄할 때는 앱 화면을 숨기고 보고서만 */
+  #app {
     display: none !important;
   }
 
-  .page.report-page {
-    max-width: none;
-    padding: 0;
+  #print-root {
+    display: block;
   }
 
   /* 흰 종이 위라 카드는 얇은 테두리로 나눈다 */
