@@ -104,7 +104,7 @@ export default {
 - `ctx.robot.followBall(true | false)` → 공 따라가기 (공 주고받기, 펌웨어 F5). 켜면 WonderCam을 색 모드로 바꾸고 손목이 공(Color ID 1)을 따라 돈다. 실제로 켜졌으면 `true`, Mock·F4 이하면 `false`. 다른 로봇 명령을 보내면 core가 먼저 끈다
 - `ctx.card.onCard(cb)` → `cb({ color })`, 구독 해제 함수 반환
   - `color`: `'red' | 'blue' | 'yellow' | 'green'`. 사용자가 색깔 카드를 WonderCam에 보여주면 발생
-  - 프로그램은 카드 ID를 모른다. ID→색 변환은 `core/card` 안에서만 한다 (카드 인식 방식은 [검증 필요])
+  - 프로그램은 카드 ID를 모른다. ID→색 변환은 `core/card` 안에서만 한다 (카드 인식은 AprilTag 방식 A, 2026-11-27 종이 카드 실물 확인)
 - `ctx.card.onNumber(cb)` → `cb({ number })`, 구독 해제 함수 반환. `number`: 1~5 (숫자 카드, WonderCam 숫자 인식)
 - `ctx.card.onFace(cb)` → `cb({ faceId })`, 구독 해제 함수 반환. `faceId`: 학습된 얼굴 번호(1 이상 정수) | `'unknown'`(모르는 얼굴) | `null`(안 보임). 얼굴 로그인용 (`src/login/`)
   - 실제 얼굴은 펌웨어 F4 얼굴 모드(#77)로 들어오고, 개발자 입력의 Mock 얼굴 버튼으로도 넣을 수 있다. 펌웨어가 F3 이하면 Mock 버튼으로만 (`ctx.card.ready()`는 `false`)
@@ -181,7 +181,7 @@ ctx.log.record({
 ## 하드웨어 관련 주의
 
 - AIHand·WonderCam 기능 중 공식 문서와 실물로 검증되지 않은 것이 있다. 검증 상태는 `docs/hardware-check.md`에 기록한다.
-- 검증되지 않은 기능(서보 속도 조절, WonderCam 카드 인식 방식 등)을 이미 동작하는 것처럼 코드를 쓰지 않는다. 필요하면 Mock으로 두고 TODO에 `[검증 필요]`를 적는다.
+- 검증되지 않은 기능(예: 서보 속도 조절)을 이미 동작하는 것처럼 코드를 쓰지 않는다. 필요하면 Mock으로 두고 TODO에 `[검증 필요]`를 적는다.
 - 하드웨어가 없어도 모든 프로그램이 Mock 모드로 처음부터 끝까지 동작해야 한다.
 
 ## 고령자 UX 기본값
