@@ -162,9 +162,32 @@ export function routineIds(rounds) {
   return ids.length > 0 ? [...new Set(ids)] : null;
 }
 
+/** 요약에 넣을 수 있는 난이도·진행 속도 값 (ctx.settings 와 같은 값) */
+export const DIFFICULTY_VALUES = ['easy', 'normal', 'hard'];
+export const SPEED_VALUES = ['NORMAL', 'SLOW'];
+
+/**
+ * 그 활동을 한 난이도 (보호자 앱 #62, 2026-11-29). 사람마다 활동별 시작 단계가 달라서 활동마다 둔다.
+ * 코스 진행 정보(meta.difficulty, 코스 시작 때 저장)가 먼저, 없으면 기록의 detail.difficulty (STEP 1·2·3).
+ * 난이도가 없는 활동(손운동)이나 모르면 null
+ */
+export function activityDifficulty(meta, program, rounds) {
+  const fromMeta = meta?.difficulty?.[program];
+  if (DIFFICULTY_VALUES.includes(fromMeta)) return fromMeta;
+  if (meta?.difficulty && program in meta.difficulty) return null; // 코스 시작 때 "난이도 없음"으로 저장한 활동
+  const fromRecord = [...rounds].reverse().map((r) => r.detail?.difficulty).find((d) => DIFFICULTY_VALUES.includes(d));
+  return fromRecord ?? null;
+}
+
+/** 코스 진행 속도. 코스 진행 정보(meta.speed)가 먼저, 없으면 기록의 detail.speed (STEP 1·2). 모르면 null */
+export function courseSpeed(meta, rounds) {
+  if (SPEED_VALUES.includes(meta?.speed)) return meta.speed;
+  return rounds.map((r) => r.detail?.speed).find((s) => SPEED_VALUES.includes(s)) ?? null;
+}
+
 /**
  * 코스 하나 → 코스 요약 (결과 화면 #8, 보호자 앱 #62 공통 형식, docs/course.md).
- * @param meta     코스 진행 정보 { id, plan: [program...], skipped: [order...], finished, endedAt }
+ * @param meta     코스 진행 정보 { id, plan: [program...], skipped: [order...], finished, endedAt, speed, difficulty }
  * @param records  기록 목록 (다른 코스·코스 밖 기록이 섞여 있어도 된다)
  * @param timeZone 날짜를 셀 시간대 (기본 Asia/Seoul)
  */
@@ -187,6 +210,7 @@ export function summarizeCourse(meta, records, timeZone = TIME_ZONE) {
       // 보호자 앱 #62 (docs/guardian-app.md 6-13). 해당 기록이 없는 활동은 null
       outcomes: countOutcomes(rounds),
       routines: routineIds(rounds),
+      difficulty: activityDifficulty(meta, program, rounds),
     };
   });
   const ends = mine.map((r) => r.endedAt).sort();
@@ -199,6 +223,8 @@ export function summarizeCourse(meta, records, timeZone = TIME_ZONE) {
     startedAt: meta.id,
     endedAt: meta.endedAt ?? ends[ends.length - 1] ?? null,
     finished: Boolean(meta.finished),
+    // 진행 속도 (보호자 앱 #62, 2026-11-29): 모든 활동에 같다. 'NORMAL' | 'SLOW' | null
+    speed: courseSpeed(meta, mine),
     activities,
   };
 }
@@ -326,9 +352,10 @@ export function challengeText(r) {
     return `${level}${end}${how}`;
   }
   if (r.program === 'challenge-ball') {
-    // 1단계는 고른 손도 ("오른손 · "). 끝까지 한 회차만 기록되므로 주고받은 수만 쓴다
+    // 단계는 하나뿐이라(2026-11-27) "N단계"를 쓰지 않는다. 11/27 전 기록은 고른 손이 있을 수 있다 ("오른손 · ")
+    // 끝까지 한 회차만 기록되므로 주고받은 수만 쓴다
     const hand = d.hand === 'right' ? '오른손 · ' : d.hand === 'left' ? '왼손 · ' : '';
-    return `${level}${hand}공을 ${r.done ?? 0}번 주고받음`;
+    return `${hand}공을 ${r.done ?? 0}번 주고받음`;
   }
   return null;
 }

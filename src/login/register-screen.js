@@ -40,8 +40,12 @@ export function createRegisterScreen(container, { onCancel }) {
       );
     },
 
-    /** 2. 호칭 적기. error: 다시 적어야 할 때 안내 */
-    name(onSubmit, { value = '', error = null } = {}) {
+    /**
+     * 2. 호칭 고르기·적기. error: 다시 적어야 할 때 안내
+     * suggestions: 호칭 고르기 버튼 (users.js freeNameSuggestions). 누르면 바로 그 호칭으로 다음 단계.
+     *   키오스크에는 화면 키보드·한글 입력기가 없어서 버튼으로 고른다 (2026-11-29 A). 키보드가 있으면 아래 칸에 직접 적어도 된다
+     */
+    name(onSubmit, { value = '', error = null, suggestions = [] } = {}) {
       const input = h('input', {
         type: 'text',
         class: 'page-input',
@@ -54,16 +58,28 @@ export function createRegisterScreen(container, { onCancel }) {
       input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') submit();
       });
+      const picks = suggestions.length
+        ? pageCard(
+            null,
+            h('p', { class: 'settings-levels' }, '아래에서 하나를 누르면 그 호칭으로 불러 드려요.'),
+            h('div', { class: 'row' }, suggestions.map((name) => button(name, () => onSubmit(name), { variant: 'secondary' }))),
+          )
+        : null;
       set(
-        '불러 드릴 호칭을 적어 주세요',
+        suggestions.length ? '불러 드릴 호칭을 골라 주세요' : '불러 드릴 호칭을 적어 주세요',
         error && message(error, 'retry'),
+        picks,
         pageCard(
           null,
-          h('p', { class: 'settings-levels' }, `실명은 적지 않아요. ${NAME_MAX}글자까지 적을 수 있어요.`),
+          h(
+            'p',
+            { class: 'settings-levels' },
+            `${suggestions.length ? '키보드가 있으면 직접 적어도 돼요. ' : ''}실명은 적지 않아요. ${NAME_MAX}글자까지 적을 수 있어요.`,
+          ),
           h('div', { class: 'page-input-row' }, input, button('다음', submit)),
         ),
       );
-      input.focus?.();
+      if (!suggestions.length) input.focus?.();
     },
 
     /**

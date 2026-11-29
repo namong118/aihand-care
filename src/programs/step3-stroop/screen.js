@@ -45,19 +45,23 @@ export function createScreen(container, colors) {
      * 문제: 글자 뜻(word)을 글자 색(ink)으로 보여주고, 색 버튼(카드 대체 입력)을 둔다
      * progress: { index, count } → "2 / 5" 진행 표시
      */
-    question({ wordColor, inkColor }, { index, count }, onPick) {
+    question({ wordColor, inkColor, bgColor }, { index, count }, onPick) {
       const word = find(wordColor);
       const ink = find(inkColor);
+      // 어려움: 배경도 색으로 칠한다 (#127). 글자 모양은 진한 테두리로 잘 보이게 (styles.css .is-colored)
+      const bg = bgColor ? find(bgColor) : null;
+      const stageStyle = bg ? { color: ink.hex, background: bg.hex } : { color: ink.hex };
       set(
         h(
           'div',
           { class: 'act-head' },
           h('span', { class: 'act-progress', 'aria-label': `${count}문제 중 ${index}번째` }, `문제 ${index} / ${count}`),
-          h('span', { class: 'act-tag' }, '이 글자는 무슨 색깔인가요?'),
+          // 묻는 말은 크게 (2026-11-29 실물: 7인치 화면에서 작은 칩 글자가 잘 안 보임)
+          h('span', { class: 'stroop-ask' }, '이 글자는 무슨 색깔인가요?'),
         ),
         h(
           'div',
-          { class: 'stroop-stage', style: { color: ink.hex }, 'aria-label': `글자 "${word.label}"` },
+          { class: bg ? 'stroop-stage is-colored' : 'stroop-stage', style: stageStyle, 'aria-label': `글자 "${word.label}"` },
           word.label,
         ),
         h(

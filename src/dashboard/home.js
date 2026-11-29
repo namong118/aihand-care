@@ -39,6 +39,28 @@ function todayText(now = new Date()) {
   return new Intl.DateTimeFormat('ko-KR', { timeZone: TIME_ZONE, month: 'long', day: 'numeric', weekday: 'long' }).format(now);
 }
 
+/** 날짜를 다시 읽는 간격 (ms) */
+const DATE_REFRESH_MS = 30 * 1000;
+
+/**
+ * 오늘 날짜 글자. 홈에 있는 동안 DATE_REFRESH_MS 마다 다시 읽는다.
+ * 라즈베리파이는 시계 배터리가 없어, 키오스크가 인터넷 시간 맞추기보다 먼저 뜨면 처음에는 지난 날짜가 나온다
+ * (2026-11-29 실물: 11/29에 "11월 27일"). 시계가 맞춰지면 곧 바뀐다. 자정이 지나도 바뀐다.
+ * 홈을 떠나 글자가 화면에서 빠지면 다시 읽기를 멈춘다.
+ */
+function liveDate() {
+  const el = h('p', { class: 'home-date' }, todayText());
+  const timer = setInterval(() => {
+    if (!el.isConnected) {
+      clearInterval(timer);
+      return;
+    }
+    const text = todayText();
+    if (el.textContent !== text) el.textContent = text;
+  }, DATE_REFRESH_MS);
+  return el;
+}
+
 /**
  * 짝 도전 활동 칸 (기본 활동 카드 아래). 프로그램이 아직 없으면 "준비 중"으로 누를 수 없다.
  * 기본 활동 카드와 누르는 영역을 따로 두어, 기본 활동을 누르려다 도전을 누르지 않게 한다.
@@ -115,7 +137,7 @@ export function renderHome(container, app) {
         h(
           'div',
           { class: 'home-greet' },
-          h('p', { class: 'home-date' }, todayText()),
+          liveDate(),
           h('h1', {}, '안녕하세요,', h('br'), '오늘도 손 인사 나눠요'),
         ),
         h(
