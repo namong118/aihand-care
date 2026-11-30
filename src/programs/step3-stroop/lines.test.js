@@ -31,6 +31,10 @@ describe('반응 멘트', () => {
     expect(goodLine('파랑', () => 0)).toBe('잘하셨어요!');
   });
 
+  it('같은 목록 안에 겹치는 멘트가 없다', () => {
+    for (const lines of [START_LINES, IDLE_LINES, GOOD_LINES, RETRY_LINES]) expect(new Set(lines).size).toBe(lines.length);
+  });
+
   it('pickLine 은 범위 안에서 고른다', () => {
     expect(pickLine(['a', 'b'], () => 0)).toBe('a');
     expect(pickLine(['a', 'b'], () => 0.5)).toBe('b');
