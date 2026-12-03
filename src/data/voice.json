@@ -2,9 +2,12 @@
   "voice": {
     "engine": "supertonic-3-int8",
     "voice": 1,
-    "steps": 5,
-    "speed": 1,
-    "rate": 22050
+    "steps": 10,
+    "speed": 0.9,
+    "rate": 22050,
+    "stretch": [
+      "잘하셨어요!"
+    ]
   },
   "files": {
     "“보!” 소리에 맞춰 내 볼까요?": "7da2ad80.wav",

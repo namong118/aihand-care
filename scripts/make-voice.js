@@ -2,7 +2,7 @@
 //
 // 1) STEP 1~4의 음성 문구를 모은다 (src/programs/voice-lines.js)
 // 2) 문장으로 나눠 문장마다 WAV 파일을 만든다 → public/voice/<해시>.wav
-//    목소리: Supertonic 3 (sherpa-onnx, 오프라인) 1번·품질 5. scripts/supertonic.py 가 만든다
+//    목소리: Supertonic 3 (sherpa-onnx, 오프라인) 1번·품질 10·빠르기 0.9. scripts/supertonic.py 가 만든다
 // 3) 문장 ↔ 파일 표를 쓴다 → src/data/voice.json  (앱의 src/ui/voice.js 가 읽는다)
 //
 // 이미 있는 파일은 다시 만들지 않는다 (목소리 설정이 바뀌면 모두 다시). 모두 다시 만들려면: npm run voice -- --all
