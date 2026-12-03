@@ -534,17 +534,19 @@ function finishCourse() {
   // 도전 활동은 코스 밖. 마친 뒤 원하시면 그분의 도전 단계로 이어서 (손님은 1단계)
   const levels = whoLevels();
   const challenges = CHALLENGES.filter((c) => PROGRAMS[c.id]).map((c) => ({ id: c.id, name: c.name, level: c.singleLevel ? null : (levels[c.id] ?? 1) }));
+  // 오늘의 한마디: 미리 써 둔 인사 중 하나를 무작위로 골라 제목 아래 작은 글자로 보이고 음성으로도 읽는다 (docs/course-greeting.md)
+  const greeting = pickGreeting(summary);
   renderCourseSummary(appEl, {
     summary,
     who: whoText(),
+    greeting,
     challenges,
     onChallenge: (programId) => showProgram(programId),
     onHome: showHome,
     onResults: () => showResults(),
   });
   sendCourseSummary(summary); // 보호자 앱(#62). 기다리지 않고, 손님·연결 안 한 분은 알아서 보내지 않는다
-  // 오늘의 한마디: 미리 써 둔 인사 중 하나를 무작위로 골라 음성으로만 들려준다 (화면 칸은 없음, docs/course-greeting.md)
-  speak(pickGreeting(summary));
+  speak(greeting);
   ctx.robot
     .hello()
     .then(() => ctx.robot.rest())

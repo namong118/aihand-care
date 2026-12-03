@@ -254,10 +254,11 @@ function dateText(date) {
  * @param o.who        지금 하시는 분 (#82)
  * @param o.challenges 이어서 해 볼 도전 활동 [{ id, name, level }] (level: 그분의 도전 단계 1·2·3, 단계가 없는 활동(공 주고받기)은 null). 없으면 칸을 그리지 않는다
  * @param o.onChallenge (id) => 그 도전 활동 열기 (그분의 단계로, docs/decisions.md 3번)
+ * @param o.greeting   오늘의 한마디 (greeting-logic.js 의 pickGreeting). 제목 아래 작은 글자 한 줄, 같은 문장을 음성으로도 읽는다. 없으면 줄을 그리지 않는다
  * @param o.onHome     "처음으로"
  * @param o.onResults  "활동 기록 보기"
  */
-export function renderCourseSummary(container, { summary, who, challenges = [], onChallenge, onHome, onResults }) {
+export function renderCourseSummary(container, { summary, who, greeting = null, challenges = [], onChallenge, onHome, onResults }) {
   const playedAll = summary.activities.every((a) => a.status === 'played');
   container.innerHTML = '';
   container.append(
@@ -268,6 +269,8 @@ export function renderCourseSummary(container, { summary, who, challenges = [], 
         h('span', {}, whoEyebrow(who), who ? ' · ' : '', dateText(summary.date)),
         summary.finished && playedAll ? '모두 함께 해 주셨어요. 수고하셨어요!' : '오늘 함께한 활동이에요. 수고하셨어요!',
       ),
+      // 오늘의 한마디: 음성으로 읽는 인사를 글자로도 (음성은 화면 글자를 대신하지 않는다)
+      greeting ? h('p', { class: 'page-text course-greeting' }, greeting) : null,
       // 코스 시작 화면과 같은 STEP 색 칸에 활동 기록 한 줄씩
       h(
         'ol',
