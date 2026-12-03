@@ -27,6 +27,7 @@ export function createHand({ poses, loadWebcam = () => import('./mediapipe.js') 
   let starting = false;
   let everStarted = false;
   let note = '화면 버튼';
+  let resting = false; // 손 인식 쉬는 중 (활동 화면이 아닐 때). 웹캠을 나중에 켜도 이 값을 따른다
 
   function forward(pose) {
     listeners.forEach((cb) => cb(pose));
@@ -103,6 +104,7 @@ export function createHand({ poses, loadWebcam = () => import('./mediapipe.js') 
           });
         }
         await webcam.start(opts);
+        webcam.setPaused?.(resting);
         everStarted = true;
         note = '웹캠';
         return true;
@@ -114,6 +116,15 @@ export function createHand({ poses, loadWebcam = () => import('./mediapipe.js') 
         starting = false;
         changed();
       }
+    },
+
+    /**
+     * 손 인식 쉬기·다시 하기 (대시보드가 화면을 바꿀 때 부른다).
+     * 손 인식은 활동 화면에서만 필요하다. 쉬는 동안 웹캠 영상은 그대로 두고 인식 계산만 멈춰서 라즈베리파이 열을 줄인다.
+     */
+    rest(on) {
+      resting = Boolean(on);
+      webcam?.setPaused?.(resting);
     },
 
     /** 웹캠 끄기 → 화면 버튼(Mock)으로 */

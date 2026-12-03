@@ -10,6 +10,7 @@ import { voiceLines as step2 } from './step2-rps/logic.js';
 import { voiceLines as step3 } from './step3-stroop/lines.js';
 import { QUESTIONS_PER_ROUND as STEP3_TOTAL } from './step3-stroop/logic.js';
 import { voiceLines as step4 } from './step4-coach/logic.js';
+import { voiceLines as courseGreeting } from '../dashboard/greeting-logic.js';
 
 /** 프로그램별 문구 목록: { 'step1-memory': [...], ... } */
 export function allVoiceLines() {
@@ -18,5 +19,6 @@ export function allVoiceLines() {
     'step2-rps': step2(),
     'step3-stroop': step3(colors, STEP3_TOTAL),
     'step4-coach': step4(routines, poses),
+    'course-greeting': courseGreeting(), // 코스 끝 "오늘의 한마디" (대시보드)
   };
 }

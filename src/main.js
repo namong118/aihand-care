@@ -38,6 +38,8 @@ import { PROGRAMS } from './programs/index.js';
 import login from './login/index.js';
 import { createUserStore } from './login/users.js';
 import { sendCourseSummary, forgetUser } from './guardian/index.js';
+import { pickGreeting } from './dashboard/greeting-logic.js';
+import { speak, stopSpeaking } from './ui/voice.js';
 import { renderForgetList, renderForgetConfirm, renderForgetDone } from './dashboard/forget.js';
 
 const appEl = document.querySelector('#app');
@@ -186,6 +188,10 @@ function updateRobotBox() {
 function setScreen(name) {
   screen = name;
   document.body.dataset.screen = name;
+  // 손 인식은 활동 화면에서만 한다. 다른 화면에서는 쉬어서 라즈베리파이 열을 줄인다 (웹캠 영상은 켜 둔 채)
+  devices.hand.rest(name !== 'program');
+  // 대시보드가 읽던 말(코스 끝 인사)은 화면을 바꾸면 멈춘다. 활동 화면의 음성은 각 프로그램이 다룬다
+  stopSpeaking();
   updateRobotBox();
 }
 
@@ -532,15 +538,19 @@ function finishCourse() {
   // 도전 활동은 코스 밖. 마친 뒤 원하시면 그분의 도전 단계로 이어서 (손님은 1단계)
   const levels = whoLevels();
   const challenges = CHALLENGES.filter((c) => PROGRAMS[c.id]).map((c) => ({ id: c.id, name: c.name, level: c.singleLevel ? null : (levels[c.id] ?? 1) }));
+  // 오늘의 한마디: 미리 써 둔 인사 중 하나를 무작위로 골라 제목 아래 작은 글자로 보이고 음성으로도 읽는다 (docs/course-greeting.md)
+  const greeting = pickGreeting(summary);
   renderCourseSummary(appEl, {
     summary,
     who: whoText(),
+    greeting,
     challenges,
     onChallenge: (programId) => showProgram(programId),
     onHome: showHome,
     onResults: () => showResults(),
   });
   sendCourseSummary(summary); // 보호자 앱(#62). 기다리지 않고, 손님·연결 안 한 분은 알아서 보내지 않는다
+  speak(greeting);
   ctx.robot
     .hello()
     .then(() => ctx.robot.rest())
