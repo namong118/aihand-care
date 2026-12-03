@@ -10,9 +10,29 @@ import {
   sortByName,
   createUserStore,
   createMemoryStorage,
+  NAME_SUGGESTIONS,
+  freeNameSuggestions,
 } from './users.js';
 
 const T0 = Date.parse('2026-11-13T10:00:00.000Z');
+
+describe('freeNameSuggestions', () => {
+  it('아무도 없으면 호칭 고르기 버튼을 모두 보여 준다', () => {
+    expect(freeNameSuggestions([])).toEqual([...NAME_SUGGESTIONS]);
+  });
+
+  it('이미 등록한 호칭은 뺀다 (앞뒤 빈칸이 달라도 같은 호칭)', () => {
+    const users = [{ displayName: '봄날' }, { displayName: ' 소나무 ' }];
+    const free = freeNameSuggestions(users);
+    expect(free).not.toContain('봄날');
+    expect(free).not.toContain('소나무');
+    expect(free).toContain('햇살');
+  });
+
+  it('고르기 버튼 호칭은 모두 등록할 수 있는 길이다', () => {
+    for (const name of NAME_SUGGESTIONS) expect(name.length).toBeLessThanOrEqual(NAME_MAX);
+  });
+});
 
 function store(start = T0) {
   let t = start;

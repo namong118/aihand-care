@@ -14,9 +14,16 @@
 export const MODE_BY_DIFFICULTY = { easy: 'same', normal: 'mixed', hard: 'different' };
 
 /**
+ * 글자 뒤 배경도 색으로 칠하는 난이도 (#127). 어두운 배경이면 글자 색이 너무 쉽게 보여서
+ * 어려움에서는 배경을 빨·파·노·초 중 하나로 칠한다. 쉬움·보통은 지금처럼 어두운 배경.
+ */
+export const COLORED_BG_DIFFICULTIES = ['hard'];
+
+/**
  * 문제 하나 만들기
- * 반환: { wordColor, inkColor, congruent }
+ * 반환: { wordColor, inkColor, congruent, bgColor }
  *   wordColor: 글자의 뜻, inkColor: 글자 색(정답), congruent: 뜻과 색이 같은지
+ *   bgColor: 글자 뒤 배경색. 글자 뜻·글자 색과 모두 다른 색. 어두운 배경이면 null
  */
 export function makeQuestion(colors, difficulty = 'easy', rand = Math.random) {
   if (colors.length < 2) throw new Error('색이 2개 이상 있어야 합니다.');
@@ -30,7 +37,14 @@ export function makeQuestion(colors, difficulty = 'easy', rand = Math.random) {
   else same = rand() < 0.5;
 
   const ink = same ? word : pick(colors.filter((c) => c.color !== word.color));
-  return { wordColor: word.color, inkColor: ink.color, congruent: same };
+
+  let bgColor = null;
+  if (COLORED_BG_DIFFICULTIES.includes(difficulty)) {
+    // 글자 색과 같으면 글자가 안 보이고, 글자 뜻과 같으면 "배경을 고름"과 "뜻을 고름"이 섞인다
+    const rest = colors.filter((c) => c.color !== word.color && c.color !== ink.color);
+    if (rest.length) bgColor = pick(rest).color;
+  }
+  return { wordColor: word.color, inkColor: ink.color, congruent: same, bgColor };
 }
 
 /** 한 회차 문제 수 */
@@ -51,6 +65,18 @@ export function makeRound(colors, difficulty = 'easy', count = QUESTIONS_PER_ROU
     list.push(q);
   }
   return list;
+}
+
+/**
+ * 나의 시작 찾기 짧은 판 (ctx.settings.findStart): 글자 뜻과 색이 늘 다른 문제(어려움 종류) 1개.
+ * 해내시면 "해냄" (대시보드 find-start-logic.js outcomeOf)
+ */
+export const FIND_START_ROUND = { questions: 1, difficulty: 'hard' };
+
+/** 한 회차 문제 목록. 나의 시작 찾기면 FIND_START_ROUND, 아니면 난이도대로 5문제 */
+export function roundQuestions(colors, difficulty, findStart = false, rand = Math.random) {
+  if (findStart) return makeRound(colors, FIND_START_ROUND.difficulty, FIND_START_ROUND.questions, rand);
+  return makeRound(colors, difficulty, QUESTIONS_PER_ROUND, rand);
 }
 
 function isSame(a, b) {
@@ -75,11 +101,12 @@ export function summarizeRound(answers) {
   return { total, done, avgReactionMs };
 }
 
-/** 판정: 보여준 카드 색이 글자 색과 같으면 정답. 글자 뜻을 고른 것인지도 알려준다. */
+/** 판정: 보여준 카드 색이 글자 색과 같으면 정답. 글자 뜻·배경색을 고른 것인지도 알려준다. */
 export function judge(question, color) {
   return {
     correct: color === question.inkColor,
     pickedWord: !question.congruent && color === question.wordColor,
+    pickedBg: question.bgColor != null && color === question.bgColor,
   };
 }
 

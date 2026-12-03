@@ -51,7 +51,13 @@ export function createScreen(container) {
             { class: 'act-text' },
             '로봇이 손가락으로 숫자를 차례로 보여줘요. 잘 보고 기억했다가, 같은 순서로 숫자 카드를 하나씩 카메라 가까이(약 10~15cm) 보여 주세요.',
           ),
-          h('p', { class: 'act-text' }, `모두 ${total}문제예요. 처음에는 숫자 ${count}개로 시작하고, 해내면 하나씩 늘어나요.`),
+          h(
+            'p',
+            { class: 'act-text' },
+            total === 1
+              ? `숫자 ${count}개를 한 번만 기억해 보아요.` // 나의 시작 찾기 짧은 판
+              : `모두 ${total}문제예요. 처음에는 숫자 ${count}개로 시작하고, 해내면 하나씩 늘어나요.`,
+          ),
         ),
         h('div', { class: 'row' }, button('시작하기', onStart)),
       );
@@ -76,7 +82,8 @@ export function createScreen(container) {
           h('p', { class: 'act-text', style: { 'text-align': 'center' } }, '로봇을 잘 보고 기억해 주세요'),
         ),
       );
-      speak(announceLine(count, attempt));
+      // 안내 음성이 끝나면 끝나는 Promise. 로봇이 숫자를 보여 주기 전에 기다린다 (index.js)
+      return speak(announceLine(count, attempt));
     },
 
     /** 로봇이 보여주는 동안. 정답 숫자는 화면에 쓰지 않는다 */
@@ -126,7 +133,7 @@ export function createScreen(container) {
           'div',
           { class: 'act-foot' },
           h('p', { class: 'act-foot-text' }, '카드를 하나 보여 준 뒤에는 잠깐 내려 주세요.'),
-          given.length > 0 ? button('처음부터 다시', onRestart, { variant: 'secondary' }) : null,
+          onRestart && given.length > 0 ? button('처음부터 다시', onRestart, { variant: 'secondary' }) : null,
           button('이 문제 건너뛰기', onSkip, { variant: 'secondary' }),
         ),
       );

@@ -1,6 +1,19 @@
 import { describe, it, expect } from 'vitest';
-import { makeQuestion, judge, makeRound, gapMs, summarizeRound, QUESTIONS_PER_ROUND, isPerfect, NO_ANSWER_HINT_MS } from './logic.js';
+import { makeQuestion, COLORED_BG_DIFFICULTIES, judge, makeRound, roundQuestions, FIND_START_ROUND, gapMs, summarizeRound, QUESTIONS_PER_ROUND, isPerfect, NO_ANSWER_HINT_MS } from './logic.js';
 import colors from '../../data/colors.json';
+
+describe('roundQuestions: 나의 시작 찾기 짧은 판', () => {
+  it('평소에는 난이도대로 5문제', () => {
+    expect(roundQuestions(colors, 'easy')).toHaveLength(QUESTIONS_PER_ROUND);
+  });
+  it('나의 시작 찾기면 뜻과 색이 늘 다른 문제 1개 (난이도와 관계없이)', () => {
+    for (const difficulty of ['easy', 'normal', 'hard']) {
+      const list = roundQuestions(colors, difficulty, true);
+      expect(list).toHaveLength(FIND_START_ROUND.questions);
+      for (const q of list) expect(q.congruent).toBe(false);
+    }
+  });
+});
 
 describe('makeQuestion', () => {
   it('쉬움: 글자 뜻과 색이 같다', () => {
@@ -30,6 +43,32 @@ describe('makeQuestion', () => {
     expect(['red', 'blue', 'yellow', 'green']).toContain(q.inkColor);
   });
 
+  it('어려움: 배경색은 글자 뜻·글자 색과 모두 다르다 (#127)', () => {
+    expect(COLORED_BG_DIFFICULTIES).toContain('hard');
+    for (let i = 0; i < 50; i++) {
+      const q = makeQuestion(colors, 'hard');
+      expect(['red', 'blue', 'yellow', 'green']).toContain(q.bgColor);
+      expect(q.bgColor).not.toBe(q.inkColor);
+      expect(q.bgColor).not.toBe(q.wordColor);
+    }
+  });
+
+  it('쉬움·보통: 어두운 배경 (bgColor null)', () => {
+    for (let i = 0; i < 20; i++) {
+      expect(makeQuestion(colors, 'easy').bgColor).toBeNull();
+      expect(makeQuestion(colors, 'normal').bgColor).toBeNull();
+    }
+  });
+
+  it('나의 시작 찾기(어려움 종류)도 색 배경', () => {
+    const [q] = roundQuestions(colors, 'easy', true);
+    expect(q.bgColor).not.toBeNull();
+  });
+
+  it('남는 색이 없으면(색 2개) 어두운 배경', () => {
+    expect(makeQuestion(colors.slice(0, 2), 'hard').bgColor).toBeNull();
+  });
+
   it('색이 1개뿐이면 에러', () => {
     expect(() => makeQuestion([colors[0]], 'hard')).toThrow();
   });
@@ -38,13 +77,18 @@ describe('makeQuestion', () => {
 describe('judge', () => {
   const q = { wordColor: 'blue', inkColor: 'red', congruent: false };
   it('글자 색 카드를 보여주면 정답', () => {
-    expect(judge(q, 'red')).toEqual({ correct: true, pickedWord: false });
+    expect(judge(q, 'red')).toEqual({ correct: true, pickedWord: false, pickedBg: false });
   });
   it('글자 뜻 카드를 보여주면 pickedWord', () => {
-    expect(judge(q, 'blue')).toEqual({ correct: false, pickedWord: true });
+    expect(judge(q, 'blue')).toEqual({ correct: false, pickedWord: true, pickedBg: false });
   });
   it('다른 색', () => {
-    expect(judge(q, 'green')).toEqual({ correct: false, pickedWord: false });
+    expect(judge(q, 'green')).toEqual({ correct: false, pickedWord: false, pickedBg: false });
+  });
+  it('배경색 카드를 보여주면 pickedBg', () => {
+    const qb = { ...q, bgColor: 'green' };
+    expect(judge(qb, 'green')).toEqual({ correct: false, pickedWord: false, pickedBg: true });
+    expect(judge(qb, 'red').correct).toBe(true);
   });
 });
 

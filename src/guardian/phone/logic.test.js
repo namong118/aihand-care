@@ -17,6 +17,34 @@ import {
   daysInMonth,
   monthText,
   timeText,
+  seoulHour,
+  josa,
+  pickBySeed,
+  daysBetween,
+  whenText,
+  dayTitle,
+  coursesOn,
+  durationMinutes,
+  orderedActivities,
+  courseInfo,
+  cheerText,
+  radarData,
+  radarValue,
+  toFive,
+  recordText,
+  RADAR_MAX,
+  activityColumns,
+  homeIdea,
+  findRoutine,
+  routineSizeText,
+  POSE_SHORT,
+  reactionText,
+  talkTopic,
+  favorites,
+  rhythm,
+  reactionByDate,
+  shortDate,
+  REACTION_NOTE,
 } from './logic.js';
 import { pairingUrl } from '../logic.js';
 import { demoSummaries } from './demo.js';
@@ -200,6 +228,23 @@ describe('예시 데이터 (#demo)', () => {
     }
   });
 
+  it('실제 앱 숫자와 같다: 손운동 = 루틴 동작 수 × 반복의 합, 나머지 = 한 회차 5문제 (PR #152 리뷰)', async () => {
+    const routines = (await import('../../data/routines.json')).default;
+    const motions = (id) => {
+      const r = routines.find((x) => x.id === id);
+      return r.steps.length * Math.max(1, r.repeat ?? 1);
+    };
+    expect(motions('basic-grip')).toBe(6); // 2동작 × 3번
+    for (const s of list) {
+      for (const a of s.activities) {
+        if (a.status !== 'played') continue;
+        if (a.program === 'step4-coach') expect(a.total).toBe(a.routines.reduce((n, id) => n + motions(id), 0));
+        else expect(a.total).toBe(5 * a.rounds);
+      }
+    }
+    expect(list.some((s) => s.activities.some((a) => a.rounds > 1))).toBe(true); // "한 번 더" 회차도 있다
+  });
+
   it('손운동 루틴은 routines.json 에 있는 id', async () => {
     const routines = (await import('../../data/routines.json')).default;
     const ids = new Set(routines.map((r) => r.id));
@@ -209,5 +254,361 @@ describe('예시 데이터 (#demo)', () => {
   it('시작 시각은 한국 시간 그대로', () => {
     const twice = list.filter((s) => s.date === '2026-11-13');
     expect(twice.map((s) => timeText(s.startedAt))).toEqual(['오후 2:30', '오전 10:05']);
+  });
+});
+
+
+// ---- 회차 화면 (2026-11-29 대시보드 목업) ----
+
+const ROUTINES = [
+  { id: 'basic-grip', title: '손 깨우기', repeat: 3, steps: [{ pose: 'ROCK' }, { pose: 'PAPER' }] },
+  { id: 'day-closing', title: '하루 마무리', repeat: 1, steps: [{ pose: 'ROCK' }, { pose: 'THUMB' }, { pose: 'PAPER' }] },
+  { id: 'finger-count', title: '손가락 숫자 세기', repeat: 1, steps: [{ pose: 'INDEX' }] },
+];
+const NAMES = { 'step4-coach': '손운동', 'step2-rps': '가위바위보', 'step1-memory': '숫자 기억', 'step3-stroop': '색깔손' };
+const nameOf = (id) => NAMES[id];
+const PROGRAMS = ['step4-coach', 'step2-rps', 'step1-memory', 'step3-stroop'];
+const played = (o) => ({ status: 'played', rounds: 1, skipped: 0, avgReactionMs: null, outcomes: null, routines: null, ...o });
+
+/** 요약 하나 만들기: date 'YYYY-MM-DD', time 'HH:MM'(한국), minutes, activities */
+function course(date, time, activities, { minutes = 20, finished = true } = {}) {
+  const start = new Date(`${date}T${time}:00+09:00`);
+  return {
+    courseId: start.toISOString(),
+    date,
+    startedAt: start.toISOString(),
+    endedAt: new Date(start.getTime() + minutes * 60000).toISOString(),
+    finished,
+    activities: activities.map((a, i) => ({ order: i + 1, ...a })),
+  };
+}
+
+const FOUR = [
+  played({ program: 'step4-coach', total: 6, done: 6, routines: ['basic-grip'] }),
+  played({ program: 'step2-rps', total: 5, done: 4, outcomes: { first: 3, second: 1, shown: 1, skipped: 0 } }),
+  played({ program: 'step1-memory', total: 5, done: 4, skipped: 1, outcomes: { first: 2, second: 2, shown: 0, skipped: 1 } }),
+  played({ program: 'step3-stroop', total: 5, done: 5 }),
+];
+
+describe('회차 고르기', () => {
+  it('날짜 제목', () => {
+    expect(dayTitle('2026-11-13')).toBe('11월 13일 (금)');
+    expect(dayTitle('2026-11-18')).toBe('11월 18일 (수)');
+  });
+
+  it('그날 회차를 먼저 한 것부터 (회차 탭 순서)', () => {
+    const list = [course('2026-11-13', '14:30', []), course('2026-11-13', '10:05', []), course('2026-11-12', '10:00', [])];
+    expect(coursesOn(list, '2026-11-13').map((s) => timeText(s.startedAt))).toEqual(['오전 10:05', '오후 2:30']);
+  });
+
+  it('걸린 분 (짧아도 1분, 시각이 없으면 null)', () => {
+    expect(durationMinutes({ startedAt: '2026-11-13T01:05:00Z', endedAt: '2026-11-13T01:27:00Z' })).toBe(22);
+    expect(durationMinutes({ startedAt: '2026-11-13T01:05:00Z', endedAt: '2026-11-13T01:05:10Z' })).toBe(1);
+    expect(durationMinutes({ startedAt: '2026-11-13T01:05:00Z', endedAt: null })).toBe(null);
+  });
+
+  it('활동은 코스 순서(order)대로', () => {
+    expect(orderedActivities({ activities: [{ order: 2 }, { order: 1 }] }).map((a) => a.order)).toEqual([1, 2]);
+    expect(orderedActivities({})).toEqual([]);
+  });
+});
+
+describe('글자 도우미', () => {
+  it('받침에 따라 조사', () => {
+    expect(josa('숫자 기억', '을', '를')).toBe('을');
+    expect(josa('가위바위보', '을', '를')).toBe('를');
+    expect(josa('손가락 숫자 세기', '과', '와')).toBe('와');
+    expect(josa('반가운 만남', '과', '와')).toBe('과');
+  });
+
+  it('같은 seed 면 늘 같은 것', () => {
+    const list = ['가', '나', '다'];
+    expect(pickBySeed(list, 'abc')).toBe(pickBySeed(list, 'abc'));
+    expect(list).toContain(pickBySeed(list, '2026-11-13T01:05:00.000Z'));
+  });
+
+  it('오늘 기준 말', () => {
+    expect(daysBetween('2026-11-28', '2026-11-29')).toBe(1);
+    expect(whenText('2026-11-29', '2026-11-29')).toBe('오늘');
+    expect(whenText('2026-11-28', '2026-11-29')).toBe('어제');
+    expect(whenText('2026-11-27', '2026-11-29')).toBe('그저께');
+    expect(whenText('2026-11-24', '2026-11-29')).toBe('5일 전');
+  });
+
+  it('한국 시간 몇 시', () => {
+    expect(seoulHour('2026-11-13T01:05:00Z')).toBe(10);
+    expect(seoulHour('2026-11-13T05:30:00Z')).toBe(14);
+    expect(seoulHour('nope')).toBe(null);
+  });
+});
+
+describe('회차 정보 칸', () => {
+  it('시작 시간·걸린 시간', () => {
+    expect(courseInfo(course('2026-11-13', '10:05', [], { minutes: 22 }))).toEqual([
+      { label: '시작 시간', value: '오전 10:05' },
+      { label: '걸린 시간', value: '22분' },
+    ]);
+  });
+
+  it('난이도·진행 속도는 값이 있을 때만 (지금 실제 요약에는 없다)', () => {
+    const c = { ...course('2026-11-13', '10:05', []), settings: { difficulty: 'easy', speed: 'NORMAL' } };
+    expect(courseInfo(c).slice(2)).toEqual([
+      { label: '난이도', value: '쉬움' },
+      { label: '진행 속도', value: '보통' },
+    ]);
+    expect(courseInfo({ ...c, settings: { difficulty: 'weird' } }).map((r) => r.label)).toEqual(['시작 시간', '걸린 시간']);
+  });
+
+  it('예시 데이터(#demo)에는 난이도·진행 속도가 있다', () => {
+    expect(courseInfo(demoSummaries('2026-11-18')[0]).map((r) => r.label)).toEqual(['시작 시간', '걸린 시간', '난이도', '진행 속도']);
+  });
+});
+
+describe('회차 응원 문구', () => {
+  it('끝까지 다 하면 "끝까지" 제목 중 하나, 같은 회차면 늘 같은 문구', () => {
+    const c = course('2026-11-13', '10:05', FOUR);
+    const t = cheerText(c, nameOf);
+    expect([
+      '오늘도 활동 4개를 끝까지 함께하셨어요! 👏',
+      '활동 4개 완주! 정말 수고 많으셨어요 🎉',
+      '끝까지 함께하셨어요! 멋져요 👏',
+    ]).toContain(t.title);
+    expect(cheerText(c, nameOf)).toEqual(t);
+    expect(['다음에도 함께해요!', '다음 만남도 기대할게요!', '오늘도 고마워요!']).toContain(t.close);
+  });
+
+  it('가운데 줄은 이번 회차에 한 일 (모두 완료한 활동)', () => {
+    const t = cheerText(course('2026-11-13', '10:05', FOUR), nameOf);
+    expect(['손운동 6동작을 하나도 빠짐없이 완료하셨어요 🙌', '색깔손 5문제를 모두 완료하셨어요 ✨']).toContain(t.fact);
+  });
+
+  it('한 번 더 하기를 했으면 그것도 후보, 받침에 맞는 조사', () => {
+    const acts = [played({ program: 'step1-memory', total: 10, done: 8, rounds: 2 })];
+    expect(cheerText(course('2026-11-13', '10:05', acts), nameOf).fact).toBe('숫자 기억을 한 번 더 해서 2번이나 하셨어요 💪');
+  });
+
+  it('중간에 마치면 한 활동 수만, 끝까지 하지 않았는데 "끝까지" 문구는 안 나온다', () => {
+    const acts = [
+      played({ program: 'step4-coach', total: 6, done: 5, skipped: 1, routines: ['basic-grip'] }),
+      played({ program: 'step2-rps', total: 5, done: 4, outcomes: { first: 3, second: 1, shown: 1, skipped: 0 } }),
+      { program: 'step1-memory', status: 'skipped' },
+      { program: 'step3-stroop', status: 'notPlayed' },
+    ];
+    const t = cheerText(course('2026-11-13', '10:05', acts, { finished: false }), nameOf);
+    expect(t.title).toMatch(/활동 2개/);
+    expect(t.fact).toBe(null); // 모두 완료한 활동도, 한 번 더 하기도 없음 → 가운데 줄 없음
+  });
+
+  it('걸린 시간·지난번과 견주기·빠르기는 말하지 않는다', () => {
+    for (const s of demoSummaries('2026-11-18')) {
+      const t = cheerText(s, nameOf);
+      for (const text of [t.title, t.fact, t.close].filter(Boolean)) expect(text).not.toMatch(/분 동안|지난번|저번|빨라|느려|%|점수|정답|등급|틀/);
+    }
+  });
+
+  it('활동 기록이 없으면 그렇게 적는다', () => {
+    expect(cheerText(course('2026-11-13', '10:05', [{ program: 'step4-coach', status: 'notPlayed' }], { finished: false })).title).toBe(
+      '이번 코스에는 활동 기록이 없어요',
+    );
+  });
+});
+
+describe('방사형 (6-9 B, 끝값 5 고정)', () => {
+  it('toFive: 안 했으면 0, 다 했으면 5, 그 사이는 1~4', () => {
+    expect(toFive(0, 6)).toBe(0);
+    expect(toFive(3, 0)).toBe(0);
+    expect(toFive(6, 6)).toBe(5);
+    expect(toFive(7, 6)).toBe(5);
+    expect(toFive(1, 6)).toBe(1);
+    expect(toFive(1, 16)).toBe(1);
+    expect(toFive(15, 16)).toBe(4);
+    expect(toFive(8, 9)).toBe(4);
+  });
+
+  it('radarValue·radarData: 다 했을 때만 5, 건너뛴·하지 않은 활동은 0', () => {
+    expect(radarValue(played({ program: 'step1-memory', total: 10, done: 9, rounds: 2 }))).toBe(4);
+    expect(radarValue({ status: 'skipped' })).toBe(0);
+    expect(radarData([played({ total: 5, done: 5 }), { status: 'notPlayed' }])).toEqual({ values: [5, 0], max: RADAR_MAX });
+    expect(RADAR_MAX).toBe(5);
+  });
+
+  it('기록 글자: 손운동도 "완료" (환산 숫자·분수 모양 아님)', () => {
+    expect(recordText(played({ program: 'step4-coach', total: 6, done: 5 }))).toEqual({ short: '5동작 완료', long: '6동작 중 5동작 완료하셨어요' });
+    expect(recordText(played({ program: 'step2-rps', total: 5, done: 4 }))).toEqual({ short: '4문제 완료', long: '5문제 중 4문제 완료하셨어요' });
+    expect(recordText({ status: 'skipped' }).short).toBe('건너뜀');
+    expect(recordText({ status: 'notPlayed' }).short).toBe('하지 않음');
+  });
+});
+
+describe('활동 화면: 막대 + 숫자 칸', () => {
+  it('손운동: 전체 동작 / 완료 / 건너뜀 (루틴 수 칸은 없음)', () => {
+    expect(activityColumns(played({ program: 'step4-coach', total: 9, done: 8, skipped: 1 })).map((c) => [c.kind, c.label, c.value])).toEqual([
+      ['total', '전체 동작', 9],
+      ['done', '완료', 8],
+      ['skipped', '건너뜀', 1],
+    ]);
+  });
+
+  it('숫자 기억·가위바위보: 전체 문제 / 완료 / 함께 확인 / 건너뜀 ("한 번에·다시 해서" 칸 없음)', () => {
+    expect(activityColumns(FOUR[2]).map((c) => [c.label, c.value])).toEqual([
+      ['전체 문제', 5],
+      ['완료', 4],
+      ['함께 확인', 0],
+      ['건너뜀', 1],
+    ]);
+  });
+
+  it('색깔손: 전체 문제 / 완료 / 완료 외', () => {
+    expect(activityColumns(played({ program: 'step3-stroop', total: 5, done: 3 })).map((c) => [c.label, c.value])).toEqual([
+      ['전체 문제', 5],
+      ['완료', 3],
+      ['완료 외', 2],
+    ]);
+  });
+
+  it('예시 데이터: 전체 칸 = 나머지 칸의 합', () => {
+    for (const s of demoSummaries('2026-11-18'))
+      for (const a of s.activities) {
+        if (a.status !== 'played') continue;
+        const [total, ...rest] = activityColumns(a);
+        expect(rest.reduce((n, c) => n + c.value, 0)).toBe(total.value);
+      }
+  });
+});
+
+describe('활동 화면: 손운동 루틴·함께 해 볼 거리', () => {
+  it('루틴 찾기와 동작 수 글자', () => {
+    expect(findRoutine('basic-grip', ROUTINES).title).toBe('손 깨우기');
+    expect(findRoutine('nope', ROUTINES)).toBe(null);
+    expect(routineSizeText(ROUTINES[0])).toBe('2동작 × 3번');
+    expect(routineSizeText(ROUTINES[1])).toBe('3동작');
+  });
+
+  it('실제 routines.json 의 손모양은 모두 짧은 이름이 있다', async () => {
+    const real = (await import('../../data/routines.json')).default;
+    for (const r of real) for (const st of r.steps) expect(POSE_SHORT[st.pose]).toBeTruthy();
+  });
+
+  it('활동마다 제안이 있고, 건너뜀·함께 확인이 있으면 조금 쉽게', () => {
+    for (const p of PROGRAMS) expect(homeIdea(played({ program: p, total: 5, done: 5 }))).toMatchObject({ main: expect.any(String), how: expect.any(String) });
+    expect(homeIdea(played({ program: 'step2-rps', total: 5, done: 5 })).main).not.toMatch(/천천히/);
+    expect(homeIdea(played({ program: 'step2-rps', total: 5, done: 4, outcomes: { first: 4, second: 0, shown: 1, skipped: 0 } })).main).toMatch(/천천히/);
+    expect(homeIdea(played({ program: 'step1-memory', total: 5, done: 3 })).main).toMatch(/숫자 2개/);
+  });
+
+  it('효과·판정 말이나 위 칸의 개수를 쓰지 않는다', () => {
+    for (const p of PROGRAMS)
+      for (const a of [played({ program: p, total: 5, done: 5 }), played({ program: p, total: 5, done: 3, skipped: 1 })]) {
+        const idea = homeIdea(a);
+        expect(`${idea.main} ${idea.how}`).not.toMatch(/효과|향상|좋아져|예방|치료|\d개 있었/);
+      }
+  });
+
+  it('반응 시간 글자', () => {
+    expect(reactionText(1400)).toBe('1.4초');
+    expect(reactionText(null)).toBe('');
+  });
+});
+
+describe('첫 화면: 오늘의 대화거리', () => {
+  const TODAY = '2026-11-29';
+  const coach = (ids, o = {}) => played({ program: 'step4-coach', total: 6, done: 6, routines: ids, ...o });
+
+  it('오늘 전 최근 회차 2개를 보고 하나만, 어떤 기록인지 적는다', () => {
+    const list = [
+      course('2026-11-20', '10:00', [coach(['basic-grip'])]),
+      course('2026-11-24', '10:00', [coach(['basic-grip'])]),
+      course('2026-11-28', '10:00', [coach(['basic-grip'])]),
+      course('2026-11-29', '10:00', [coach(['day-closing'])]), // 오늘 기록은 보지 않는다
+    ];
+    expect(talkTopic(list, TODAY, ROUTINES, nameOf)).toEqual({
+      source: '어제 · 5일 전',
+      text: '최근 두 번 모두 손운동에서 "손 깨우기"를 하셨어요. 통화하면서 같이 손을 움직여 보자고 해 보세요.',
+    });
+  });
+
+  it('한 번 더 하기가 가장 먼저', () => {
+    const list = [
+      course('2026-11-27', '10:00', [coach(['day-closing']), played({ program: 'step1-memory', total: 10, done: 9, rounds: 2 })]),
+      course('2026-11-28', '10:00', [coach(['basic-grip'])]),
+    ];
+    expect(talkTopic(list, TODAY, ROUTINES, nameOf).text).toBe('최근 두 번 중에 숫자 기억을 한 번 더 하신 적이 있어요. 재미있으셨는지 여쭤봐 주세요.');
+  });
+
+  it('그다음은 처음 해 본 루틴', () => {
+    const list = [course('2026-11-20', '10:00', [coach(['basic-grip'])]), course('2026-11-28', '10:00', [coach(['basic-grip', 'day-closing'])])];
+    expect(talkTopic(list, TODAY, ROUTINES, nameOf).text).toBe('최근에 손운동 "하루 마무리" 루틴을 처음 해 보셨어요. 어떤 동작이었는지 여쭤봐 주세요.');
+  });
+
+  it('루틴이 둘이면 와/과·을/를을 받침에 맞게', () => {
+    const list = [
+      course('2026-11-10', '10:00', [coach(['finger-count', 'day-closing'])]),
+      course('2026-11-24', '10:00', [coach(['day-closing'])]),
+      course('2026-11-28', '10:00', [coach(['finger-count'])]),
+    ];
+    expect(talkTopic(list, TODAY, ROUTINES, nameOf).text).toBe('최근 손운동에서 "손가락 숫자 세기"와 "하루 마무리"를 하셨어요. 통화하면서 같이 손을 움직여 보자고 해 보세요.');
+  });
+
+  it('손운동이 없으면 일반 질문, 기록이 없으면 null', () => {
+    const list = [course('2026-11-28', '10:00', [played({ program: 'step2-rps', total: 5, done: 5 })])];
+    expect(talkTopic(list, TODAY, ROUTINES, nameOf)).toEqual({ source: '어제', text: '지난번에 로봇손과 함께하셨어요. 어떤 활동이 제일 재미있으셨는지 여쭤봐 주세요.' });
+    expect(talkTopic([course('2026-11-29', '10:00', [])], TODAY, ROUTINES, nameOf)).toBe(null);
+  });
+});
+
+describe('첫 화면: 좋아하시는 활동 · 참여 리듬 · 반응 시간', () => {
+  const TODAY = '2026-11-29';
+  const list = [
+    course('2026-11-26', '10:00', [played({ program: 'step4-coach', total: 6, done: 6 }), played({ program: 'step1-memory', total: 10, done: 9, rounds: 2 })], { minutes: 20 }),
+    course('2026-11-19', '10:30', [played({ program: 'step4-coach', total: 6, done: 6 }), { program: 'step1-memory', status: 'skipped' }], { minutes: 24 }),
+    course('2026-11-21', '14:00', [played({ program: 'step2-rps', total: 5, done: 5 })], { minutes: 10 }),
+    course('2026-09-01', '10:00', [played({ program: 'step3-stroop', total: 5, done: 5 })]), // 한 달·8주 밖
+  ];
+
+  it('좋아하시는 활동: 최근 한 달, 한 횟수는 "한 번 더 하기" 포함, 활동 순서 고정', () => {
+    const f = favorites(list, TODAY, PROGRAMS);
+    expect(f.again).toEqual([{ program: 'step1-memory', days: 1 }]);
+    expect(f.counts).toEqual([
+      { program: 'step4-coach', count: 2 },
+      { program: 'step2-rps', count: 1 },
+      { program: 'step1-memory', count: 2 }, // 건너뛴 날은 세지 않고, 한 번 더 하기는 2번
+      { program: 'step3-stroop', count: 0 },
+    ]);
+  });
+
+  it('참여 리듬: 최근 8주 요일별 회차 수, 가장 많은 요일, 오전/오후, 평균 분', () => {
+    const r = rhythm(list, TODAY);
+    expect(r.byDow).toEqual([0, 0, 0, 0, 2, 0, 1]); // 11/19·11/26 목, 11/21 토
+    expect(r.top).toEqual(['목']);
+    expect(r.when).toBe('오전');
+    expect(r.avgMinutes).toBe(18);
+    expect(r.total).toBe(3);
+    expect(rhythm([], TODAY)).toMatchObject({ top: [], avgMinutes: null, total: 0 });
+  });
+
+  it('반응 시간: 하루 여러 번이면 문제 수로 가중 평균, 날짜 오름차순, 최근 limit 날', () => {
+    const two = [
+      { date: '2026-11-13', activities: [{ program: 'step2-rps', status: 'played', total: 5, avgReactionMs: 1000 }] },
+      { date: '2026-11-13', activities: [{ program: 'step2-rps', status: 'played', total: 15, avgReactionMs: 2000 }] },
+      { date: '2026-11-10', activities: [{ program: 'step2-rps', status: 'played', total: 5, avgReactionMs: 1500 }] },
+      { date: '2026-11-12', activities: [{ program: 'step2-rps', status: 'skipped', total: 0, avgReactionMs: null }] },
+    ];
+    expect(reactionByDate(two, 'step2-rps')).toEqual([
+      { date: '2026-11-10', ms: 1500 },
+      { date: '2026-11-13', ms: 1750 },
+    ]);
+    expect(reactionByDate(demoSummaries('2026-11-18'), 'step2-rps', 4)).toHaveLength(4);
+  });
+
+  it('반응 시간 재는 방법은 활동마다 있고, 날짜 짧은 글자', () => {
+    for (const p of PROGRAMS) expect(REACTION_NOTE[p]).toBeTruthy();
+    expect(shortDate('2026-11-03')).toBe('11/3');
+  });
+
+  it('예시 데이터로 첫 화면 문구가 모두 만들어진다', () => {
+    const demo = demoSummaries(TODAY);
+    expect(talkTopic(demo, TODAY, ROUTINES, nameOf)).toBeTruthy();
+    expect(favorites(demo, TODAY, PROGRAMS).counts).toHaveLength(4);
+    expect(rhythm(demo, TODAY).top.length).toBeGreaterThan(0);
   });
 });

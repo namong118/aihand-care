@@ -3,24 +3,15 @@
 // 1) 미리 만든 음성 파일(public/voice/*.wav)이 있으면 그것을 재생한다.
 //    라즈베리파이 Chromium 에는 한국어 음성이 없어서 브라우저 음성(speechSynthesis)이 소리 없이 넘어간다 (docs/hardware-check.md 5번).
 //    파일은 오프라인 한국어 음성 Supertonic(1번 목소리)으로 만든다: npm run voice (docs/voice.md)
-// 2) 파일이 없는 문장:
-//    - speak(문구, { live: true }) 이면 같은 기기의 읽기 서버(/tts → scripts/supertonic.py serve)가 바로 만든다.
-//      AI 인사처럼 매번 다른 문장용. 손 인식을 쉬는 화면(예: 코스 끝)에서만 쓴다 (라즈베리파이 열)
-//    - 아니면(활동 중 문장 등) 브라우저 음성으로 읽는다. 개발 중에는 콘솔에 "음성 파일 없음" → npm run voice
+// 2) 문구의 문장 중 하나라도 파일이 없으면 브라우저 음성으로 읽는다 (Windows Chrome 은 Heami 로 들린다).
+//    개발 중에는 콘솔에 "음성 파일 없음"을 알린다 → npm run voice 를 다시 실행하면 된다.
 //
 // 음성은 화면 글자를 대신하지 않는다. 같은 문구를 화면에도 보여 준다.
 
 import manifest from '../data/voice.json';
-import { splitSentences, toSpoken } from './voice-text.js';
+import { splitSentences } from './voice-text.js';
 
 const BASE = `${import.meta.env.BASE_URL}voice/`;
-/** 실시간 읽기 서버 (vite.config.js 가 같은 기기 127.0.0.1:8090 으로 넘긴다) */
-const TTS_URL = '/tts';
-/**
- * 읽기 서버를 기다리는 최대 시간. 넘으면 그 문장부터 브라우저 음성으로 넘어간다 (서버가 멈춰도 앱이 멈추지 않게).
- * 노트북에서 한 문장에 2.7초 걸렸다 (docs/voice.md). 라즈베리파이는 더 느릴 수 있어 넉넉히 둔다 [라즈베리파이 검증 필요]
- */
-const TTS_TIMEOUT_MS = 10000;
 
 let token = 0; // 새 문구를 말하거나 멈추면 하나 늘린다. 이전 문구의 남은 문장은 이어서 재생하지 않는다
 let current = null; // 지금 재생 중인 Audio
@@ -55,107 +46,86 @@ export function preloadVoice(...texts) {
   }
 }
 
-/** 읽기 서버에 한 문장을 맡긴다 → 재생할 주소 (실패하거나 TTS_TIMEOUT_MS 를 넘기면 null) */
-async function liveUrl(sentence) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TTS_TIMEOUT_MS);
-  try {
-    const res = await fetch(TTS_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: toSpoken(sentence) }), // "1번" → "일 번" 처럼 읽을 글자로
-      signal: controller.signal,
-    });
-    if (!res.ok) return null;
-    return URL.createObjectURL(await res.blob()); // 음성을 받는 동안에도 시간 제한이 걸려 있다
-  } catch {
-    return null; // 서버 없음·오류·시간 넘김
-  } finally {
-    clearTimeout(timer);
-  }
-}
+// 지금 읽는 문구가 끝났다고 알리는 함수 (speak 가 돌려준 Promise 를 끝낸다). 멈추거나 새 문구를 말해도 끝낸다
+let finishCurrent = null;
 
-/**
- * 문장들을 차례로 재생한다. items: [{ sentence, file }] (file 이 없으면 읽기 서버로)
- * 한 문장을 재생하는 동안 다음 문장을 미리 만든다 (처음 소리까지 기다림을 줄인다).
- * 읽기 서버가 안 되면 남은 문장은 브라우저 음성으로.
- */
-function playSequence(items) {
+/** 파일들을 차례로 재생한다. 하나가 끝나거나 실패하면 다음 파일. 다 읽으면 done() */
+function playFiles(files, done) {
   const my = token;
-  const pending = []; // 문장 번호 → 읽기 서버 결과(Promise)
-  const load = (k) => {
-    if (items[k] && !items[k].file && !pending[k]) pending[k] = liveUrl(items[k].sentence);
-  };
-  load(0);
   let i = 0;
-  const next = async () => {
-    if (my !== token || i >= items.length) return;
-    const k = i++;
-    let audio;
-    if (items[k].file) {
-      load(k + 1);
-      audio = audioFor(items[k].file);
-      audio.currentTime = 0;
-    } else {
-      // 읽기 서버는 한 번에 한 문장씩 만든다. 이 문장이 준비된 뒤에 다음 문장을 맡겨야 첫 소리가 늦어지지 않는다
-      const url = await pending[k];
-      if (my !== token) {
-        // 기다리는 동안 화면이 바뀌었다 (다른 문구·멈춤). 다음 문장은 서버에 맡기지 않는다
-        if (url) URL.revokeObjectURL(url);
-        return;
-      }
-      if (!url) {
-        speakSynth(items.slice(k).map((x) => x.sentence).join(' '));
-        return;
-      }
-      load(k + 1);
-      audio = new Audio(url);
-      const free = () => URL.revokeObjectURL(url);
-      audio.addEventListener('ended', free, { once: true });
-      audio.addEventListener('error', free, { once: true });
+  const next = () => {
+    if (my !== token) return;
+    if (i >= files.length) {
+      done();
+      return;
     }
+    const audio = audioFor(files[i++]);
+    audio.currentTime = 0;
     current = audio;
     audio.onended = next;
     audio.onerror = next;
-    // 화면을 한 번도 누르기 전이면 브라우저가 자동 재생을 막을 수 있다 (키오스크는 허용해 둠, scripts/kiosk.sh)
-    audio.play().catch(() => {});
+    // 화면을 한 번도 누르기 전이면 브라우저가 자동 재생을 막을 수 있다 (키오스크는 허용해 둠, scripts/kiosk.sh).
+    // 막히면 소리 없이 다음으로 넘어가서, 기다리는 쪽이 멈춰 있지 않게 한다
+    audio.play().catch(() => next());
   };
   next();
 }
 
-/** 브라우저 음성으로 읽기. 한국어 음성이 없으면 소리 없이 넘어간다 */
-function speakSynth(text) {
+/** 브라우저 음성으로 읽기. 한국어 음성이 없으면 소리 없이 넘어간다. 다 읽으면 done() */
+function speakSynth(text, done) {
   const s = synth();
-  if (!s || typeof SpeechSynthesisUtterance === 'undefined') return;
+  if (!s || typeof SpeechSynthesisUtterance === 'undefined') {
+    done();
+    return;
+  }
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'ko-KR';
   u.rate = 0.95; // 어르신이 알아듣기 쉽게 조금 천천히
   const ko = s.getVoices().find((v) => (v.lang || '').toLowerCase().startsWith('ko'));
   if (ko) u.voice = ko;
+  u.onend = done;
+  u.onerror = done;
   s.speak(u);
 }
 
 /**
  * 문구 읽기. 말하던 것은 멈추고 새 문구를 읽는다.
- *   live: true 이면 음성 파일이 없는 문장을 읽기 서버로 바로 만든다 (손 인식을 쉬는 화면에서만, 예: 코스 끝 AI 인사)
+ * 반환: 다 읽었거나, 멈췄거나, 읽을 수 없을 때 끝나는 Promise (실패하지 않는다).
+ *   기다리지 않아도 된다. 다음 동작을 음성 뒤로 미루고 싶을 때만 await 한다 (STEP 1 안내 → 로봇)
+ *   소리가 막혀 끝 소식이 오지 않을 수도 있으니, 기다릴 때는 최대 시간을 함께 둔다
  */
-export function speak(text, { live = false } = {}) {
+export function speak(text) {
   stopSpeaking();
-  const items = splitSentences(text).map((sentence) => ({ sentence, file: manifest.files[sentence] ?? null }));
-  if (items.length === 0) return;
-  if (live || items.every((x) => x.file)) {
-    playSequence(items);
-    return;
-  }
-  if (import.meta.env.DEV) {
-    console.warn('[음성] 음성 파일 없음 → npm run voice 로 다시 만들어 주세요:', items.filter((x) => !x.file).map((x) => x.sentence));
-  }
-  speakSynth(items.map((x) => x.sentence).join(' '));
+  return new Promise((resolve) => {
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      if (finishCurrent === done) finishCurrent = null;
+      resolve();
+    };
+    finishCurrent = done;
+    const sentences = splitSentences(text);
+    if (sentences.length === 0) {
+      done();
+      return;
+    }
+    const files = sentences.map((s) => manifest.files[s]);
+    if (files.every(Boolean)) {
+      playFiles(files, done);
+      return;
+    }
+    if (import.meta.env.DEV) {
+      console.warn('[음성] 음성 파일 없음 → npm run voice 로 다시 만들어 주세요:', sentences.filter((_, i) => !files[i]));
+    }
+    speakSynth(sentences.join(' '), done);
+  });
 }
 
-/** 말하던 것 멈추기 (화면을 닫을 때 부른다) */
+/** 말하던 것 멈추기 (화면을 닫을 때 부른다). 읽던 문구를 기다리던 쪽도 끝난다 */
 export function stopSpeaking() {
   token++;
+  finishCurrent?.();
   if (current) {
     current.onended = null;
     current.onerror = null;

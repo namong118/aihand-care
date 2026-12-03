@@ -1,13 +1,9 @@
 # Supertonic 한국어 음성 (sherpa-onnx, 오프라인). 문서: docs/voice.md
 #
-# 두 가지로 쓴다.
-#   1) 음성 파일 만들기 (npm run voice 가 부른다):
-#        python scripts/supertonic.py batch <jobs.json> <저장 폴더>
-#        jobs.json = [{ "text": 읽을 글자, "file": 파일 이름 }, ...]
-#   2) 실시간 읽기 서버 (라즈베리파이에서 켜 둔다. AI 인사처럼 매번 다른 문장용):
-#        python scripts/supertonic.py serve            → http://127.0.0.1:8090
-#        POST /tts  {"text": "..."}  → audio/wav       GET /health → ok
-#      같은 기기(127.0.0.1)에서만 받는다. 앱은 Vite 의 /tts 넘기기로 부른다 (vite.config.js)
+# 음성 파일 만들기 (npm run voice 가 부른다):
+#   python scripts/supertonic.py batch <jobs.json> <저장 폴더>
+#   jobs.json = [{ "text": 읽을 글자, "file": 파일 이름 }, ...]
+# 앱이 실행 중에 음성을 만드는 일은 없다. 모든 문장은 미리 만든 파일이다 (코스 끝 인사도, PR #159)
 #
 # 설정은 여기 한곳에: 목소리 1번, 품질(num_steps) 5, CPU 2개 (2026-11-25 D가 들어 보고 정함)
 # 모델 폴더: 환경 변수 VOICE_MODEL_DIR, 없으면 ~/aihand-ai/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11
@@ -21,7 +17,6 @@ import pathlib
 import sys
 import time
 import wave
-from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import sherpa_onnx
 
@@ -114,56 +109,11 @@ def batch(jobs_path, out_dir):
         print(f"  {job['file']}  {time.time() - t:.1f}초  {job['text']}", flush=True)
 
 
-class Handler(BaseHTTPRequestHandler):
-    tts = None
-
-    def do_GET(self):
-        if self.path == '/health':
-            self._send(200, b'ok', 'text/plain')
-        else:
-            self._send(404, b'not found', 'text/plain')
-
-    def do_POST(self):
-        if self.path != '/tts':
-            self._send(404, b'not found', 'text/plain')
-            return
-        try:
-            body = json.loads(self.rfile.read(int(self.headers.get('Content-Length') or 0)) or b'{}')
-            text = str(body.get('text', '')).strip()[:300]  # 너무 긴 글은 자른다 (열)
-            if not text:
-                self._send(400, b'empty text', 'text/plain')
-                return
-            samples, rate = synthesize(Handler.tts, text)
-            self._send(200, wav_bytes(samples, rate), 'audio/wav')
-        except Exception as err:  # 서버는 멈추지 않는다
-            print('TTS 오류', err, flush=True)
-            self._send(500, b'error', 'text/plain')
-
-    def _send(self, code, data, ctype):
-        self.send_response(code)
-        self.send_header('Content-Type', ctype)
-        self.send_header('Content-Length', str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
-
-    def log_message(self, *args):
-        pass  # 요청마다 줄을 찍지 않는다
-
-
-def serve(port=8090):
-    Handler.tts = load_tts()
-    synthesize(Handler.tts, '준비')  # 첫 요청이 느리지 않게 미리 한 번
-    print(f'Supertonic 읽기 서버: http://127.0.0.1:{port}  (목소리 {VOICE_ID}, 품질 {STEPS})', flush=True)
-    HTTPServer(('127.0.0.1', port), Handler).serve_forever()  # 한 번에 하나씩 (ONNX 는 동시에 못 씀)
-
-
 if __name__ == '__main__':
     if len(sys.argv) >= 4 and sys.argv[1] == 'batch':
         batch(sys.argv[2], sys.argv[3])
-    elif len(sys.argv) >= 2 and sys.argv[1] == 'serve':
-        serve(int(sys.argv[2]) if len(sys.argv) >= 3 else 8090)
     elif len(sys.argv) >= 2 and sys.argv[1] == 'settings':
         print(json.dumps(settings()))
     else:
-        print(__doc__ or '사용: supertonic.py batch <jobs.json> <폴더> | serve [포트] | settings')
+        print('사용: supertonic.py batch <jobs.json> <폴더> | settings')
         sys.exit(1)

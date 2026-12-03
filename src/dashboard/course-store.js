@@ -4,6 +4,8 @@
 //   - 어떤 순서로 하려던 코스인지 (plan: 프로그램 id 목록)
 //   - "이 활동 건너뛰기"로 넘어간 활동 (skipped: order 목록)
 //   - "코스 마치기"까지 갔는지 (finished), 끝낸 시각 (endedAt)
+//   - 코스를 시작할 때의 진행 속도(speed)와 활동별 난이도(difficulty: { 프로그램 id: 'easy'|'normal'|'hard'|null }).
+//     보호자 앱 요약에 쓴다. 손운동(STEP 4)처럼 기록에 난이도가 없는 활동이 있어서 시작 때 저장한다 (2026-11-29)
 // 기록과 같은 이유로 이 브라우저(localStorage)에만 남는다. 개인정보는 넣지 않는다 (호칭도 넣지 않고 userId 만).
 
 import { createMemoryStorage } from '../core/log.js';
@@ -49,9 +51,12 @@ export function createCourseStore({ storage = defaultStorage() } = {}) {
   }
 
   return {
-    /** 코스 시작. plan: 프로그램 id 목록, userId: 로그인한 사용자 (손님이면 null) */
-    start({ id, plan, userId = null }) {
-      const meta = { id, userId, plan: [...plan], skipped: [], finished: false, endedAt: null };
+    /**
+     * 코스 시작. plan: 프로그램 id 목록, userId: 로그인한 사용자 (손님이면 null)
+     * speed: 'NORMAL' | 'SLOW', difficulty: { 프로그램 id: 난이도 | null } (없으면 null, 예전 코스와 같음)
+     */
+    start({ id, plan, userId = null, speed = null, difficulty = null }) {
+      const meta = { id, userId, plan: [...plan], skipped: [], finished: false, endedAt: null, speed, difficulty: difficulty ? { ...difficulty } : null };
       save([...load().filter((m) => m.id !== id), meta]);
       return meta;
     },
@@ -73,6 +78,14 @@ export function createCourseStore({ storage = defaultStorage() } = {}) {
     },
     list() {
       return load();
+    },
+    /** 사용자 지우기: 그분(userId)의 코스를 모두 지운다. 지운 개수를 돌려준다. 손님(null)은 지우지 않는다 */
+    removeUser(userId) {
+      if (!userId) return 0;
+      const list = load();
+      const keep = list.filter((m) => m.userId !== userId);
+      if (keep.length !== list.length) save(keep);
+      return list.length - keep.length;
     },
   };
 }

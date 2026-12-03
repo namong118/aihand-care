@@ -12,10 +12,11 @@
 import {
   HANDS,
   QUESTIONS_PER_ROUND,
-  MAX_TRIES,
+  maxTries,
   findCondition,
   judge,
-  makeRound,
+  roundQuestions,
+  FIND_START_ROUND,
   revealMs,
   hintFor,
   explain,
@@ -118,12 +119,13 @@ async function countdown(ctx, screen, s, progress) {
 async function playQuestion(ctx, screen, s, q, index, total) {
   const condition = findCondition(q.conditionId);
   const progress = { index, total };
-  const hideAfter = revealMs(ctx.settings.difficulty, ctx.settings.speed);
+  const hideAfter = revealMs(ctx.settings.difficulty, ctx.settings.speed, ctx.settings.findStart);
   const tries = []; // 답마다 맞았는지
   const answers = []; // 기록용: 낸 손, 입력 방법, 승패, 걸린 시간
   let skipped = false;
+  const tryCount = maxTries(ctx.settings.findStart); // 나의 시작 찾기는 한 번만 (다시 하기 없음)
 
-  for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
+  for (let attempt = 1; attempt <= tryCount; attempt++) {
     // 1) "가위, 바위, 보!" 와 함께 로봇이 손을 낸다 (다시 할 때도 로봇이 다시 보여 준다)
     await countdown(ctx, screen, s, progress);
     if (!s.alive) return null;
@@ -176,7 +178,7 @@ async function playQuestion(ctx, screen, s, q, index, total) {
       break;
     }
 
-    if (attempt < MAX_TRIES) {
+    if (attempt < tryCount) {
       // 처음 맞지 않음: 도움말을 보여 주고, 준비되면 "다시 하기"
       const hint = hintFor(q.conditionId);
       speak(retryText(q.conditionId));
@@ -186,13 +188,17 @@ async function playQuestion(ctx, screen, s, q, index, total) {
       continue;
     }
 
-    // 두 번째도 맞지 않음: 답을 함께 확인하고 로봇이 그 손을 보여 준다
+    // 두 번째도(나의 시작 찾기는 처음에) 맞지 않음: 답을 함께 확인하고 로봇이 그 손을 보여 준다.
+    // 정답이 둘인 조건(어려움의 "이기지 마세요"·"지지 마세요")은 두 손을 차례로 보여 준다 (#18)
     const text = explain(q.conditionId, q.robotHand);
     speak(text);
     const next = waitClick(s, (onNext) =>
-      screen.reveal({ text, answer: result.answer, isLast: index === total }, onNext),
+      screen.reveal({ text, answers: result.answers, isLast: index === total }, onNext),
     );
-    await robot(ctx.robot.showPose(result.answer));
+    for (let i = 0; i < result.answers.length && s.alive; i++) {
+      if (i > 0) await wait(restMs(ctx)); // 앞 손을 볼 시간
+      await robot(ctx.robot.showPose(result.answers[i]));
+    }
     if (!(await next)) return null;
   }
 
@@ -209,7 +215,8 @@ async function playQuestion(ctx, screen, s, q, index, total) {
 async function playRound(ctx, screen, s) {
   const startedAt = new Date().toISOString();
   const { difficulty, speed } = ctx.settings;
-  const questions = makeRound(difficulty, QUESTIONS_PER_ROUND);
+  // 나의 시작 찾기(ctx.settings.findStart)면 짧은 판: 꼬인 조건 한 문제 (logic.js roundQuestions)
+  const questions = roundQuestions(difficulty, ctx.settings.findStart);
   const items = [];
 
   for (let i = 0; i < questions.length; i++) {
@@ -248,16 +255,19 @@ export default {
 
   mount(container, ctx) {
     // waits: 기다리는 중인 손 입력, timers: 어려움 손 내리기 타이머, answer: 화면 버튼을 기다리는 중이면 그 resolve
-    session = { alive: true, waits: new Set(), timers: new Set(), answer: null };
+    session = { alive: true, waits: new Set(), timers: new Set(), answer: null, screen: null };
     const s = session;
     // "가위, 바위, 보!"는 박자가 중요해서 화면을 열 때 음성 파일을 미리 불러 둔다 (사고력·동시에 모드 공통)
     preloadVoice(...COUNTDOWN_WORDS);
-    const screen = createScreen(container);
-    const reveal = revealMs(ctx.settings.difficulty, ctx.settings.speed);
+    // ctx.hand 를 넘기면 동시에 가위바위보 화면에 "내 손" 캠 화면이 나온다 (웹캠이 켜져 있을 때만)
+    const screen = createScreen(container, ctx.hand);
+    s.screen = screen;
+    const reveal = revealMs(ctx.settings.difficulty, ctx.settings.speed, ctx.settings.findStart);
+    const total = ctx.settings.findStart ? FIND_START_ROUND.questions : QUESTIONS_PER_ROUND;
     const thinkIntro = () => {
       // 시작 인사: 화면에도 쓰고 읽어 준다 (음성만으로 알리지 않는다)
       const hello = startLine();
-      screen.intro({ total: QUESTIONS_PER_ROUND, revealSec: reveal ? reveal / 1000 : null, hello }, () => start(ctx, screen, s));
+      screen.intro({ total, revealSec: reveal ? reveal / 1000 : null, hello }, () => start(ctx, screen, s));
       speak(hello);
     };
 
@@ -279,6 +289,7 @@ export default {
     session.waits.forEach((w) => w.abort());
     session.timers.forEach((t) => clearTimeout(t));
     session.answer?.(null); // 버튼을 기다리던 흐름도 끝낸다
+    session.screen?.close(); // 캠 화면 연결 끊기
     session = null;
     stopSpeaking();
   },

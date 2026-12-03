@@ -18,6 +18,8 @@ import {
   reactionTrend,
   SUMMARY_VERSION,
   challengeText,
+  activityDifficulty,
+  courseSpeed,
 } from './course-logic.js';
 import course from '../data/course.json';
 import { CATALOG } from './catalog.js';
@@ -144,7 +146,22 @@ describe('summarizeCourse', () => {
     const s = summarizeCourse({ id, plan: PLAN, skipped: [], finished: true, endedAt: '2026-11-13T05:30:00.000Z' }, records);
     expect(s).toMatchObject({ version: SUMMARY_VERSION, courseId: id, date: '2026-11-13', startedAt: id, endedAt: '2026-11-13T05:30:00.000Z', finished: true });
     expect(s.activities.map((a) => a.status)).toEqual(['played', 'played', 'played', 'played']);
-    expect(s.activities[0]).toEqual({ order: 1, program: 'step4-coach', status: 'played', rounds: 1, total: 5, done: 4, skipped: 0, avgReactionMs: null, outcomes: null, routines: null });
+    expect(s.activities[0]).toEqual({ order: 1, program: 'step4-coach', status: 'played', rounds: 1, total: 5, done: 4, skipped: 0, avgReactionMs: null, outcomes: null, routines: null, difficulty: null });
+    expect(s.speed).toBeNull(); // 예전 코스: 진행 정보·기록 어디에도 속도가 없으면 null
+  });
+
+  it('보호자 앱용: 코스 시작 때 저장한 진행 속도와 활동별 난이도 (2026-11-29)', () => {
+    const meta = {
+      id,
+      plan: PLAN,
+      skipped: [],
+      finished: true,
+      speed: 'SLOW',
+      difficulty: { 'step4-coach': null, 'step2-rps': 'hard', 'step1-memory': 'easy', 'step3-stroop': 'normal' },
+    };
+    const s = summarizeCourse(meta, [rec('step4-coach', { course: c(1) })]);
+    expect(s.speed).toBe('SLOW');
+    expect(s.activities.map((a) => a.difficulty)).toEqual([null, 'hard', 'easy', 'normal']);
   });
 
   it('"한 번 더 하기"로 두 번 한 활동은 합치고, 반응 시간은 문제 수로 가중', () => {
@@ -258,6 +275,13 @@ describe('reactionTrend', () => {
     const records = [quick, rec('step2-rps', { start: '2026-11-13T06:00:00.000Z', total: 5, avg: 2000 })];
     expect(reactionTrend(records, 'step2-rps')).toEqual([{ date: '2026-11-13', avgReactionMs: 2000, rounds: 1 }]);
     expect(reactionTrend([quick], 'step2-rps')).toEqual([]);
+  });
+
+  it('나의 시작 찾기 짧은 판(detail.findStart)은 뺀다', () => {
+    const short = { ...rec('step1-memory', { start: '2026-11-22T05:00:00.000Z', total: 1, avg: 900 }) };
+    short.detail = { ...short.detail, findStart: { id: 'find-1', group: 'memory', role: 'basic' } };
+    const records = [short, rec('step1-memory', { start: '2026-11-22T06:00:00.000Z', total: 5, avg: 2000 })];
+    expect(reactionTrend(records, 'step1-memory')).toEqual([{ date: '2026-11-22', avgReactionMs: 2000, rounds: 1 }]);
   });
 });
 
@@ -377,6 +401,12 @@ describe('challengeText (도전 활동 한 판 기록 글)', () => {
     expect(challengeText(r('challenge-count', { level: 1, end: 20, winner: 'robot' }))).toBe('1단계 · 끝 숫자 20 · 끝 숫자를 부르심');
     expect(challengeText(r('challenge-count', { level: 1, end: 20, winner: null, stopped: true }))).toBe('1단계 · 끝 숫자 20 · 중간에 그만함');
   });
+  it('공 주고받기: 단계는 쓰지 않는다 (한 가지로만), 예전 기록은 고른 손도', () => {
+    const ball = (detail, done) => ({ program: 'challenge-ball', total: 4, done, skipped: 0, detail });
+    expect(challengeText(ball({ level: 1, hand: null, exchanges: [] }, 4))).toBe('공을 4번 주고받음');
+    expect(challengeText(ball({ level: 1, hand: 'left', exchanges: [] }, 4))).toBe('왼손 · 공을 4번 주고받음');
+    expect(challengeText(ball({ level: 3, hand: null, exchanges: [] }, 3))).toBe('공을 3번 주고받음');
+  });
   it('모르는 활동·detail 없음은 null', () => {
     expect(challengeText(r('challenge-shuffle', { level: 1 }))).toBeNull();
     expect(challengeText(r('step1-memory', {}))).toBeNull();
@@ -388,5 +418,24 @@ describe('challengeText (도전 활동 한 판 기록 글)', () => {
       challengeText(r('challenge-count', { level: 1, end: 20, winner: 'robot' })),
     ];
     for (const t of texts) for (const w of ['점수', '정답률', '실패', '틀렸', '졌']) expect(t).not.toContain(w);
+  });
+});
+
+describe('activityDifficulty · courseSpeed (보호자 앱 요약, 2026-11-29)', () => {
+  const withDetail = (detail) => ({ detail });
+
+  it('진행 정보가 없는 예전 코스는 기록의 detail.difficulty·speed (마지막 회차 난이도)', () => {
+    const rounds = [withDetail({ difficulty: 'easy', speed: 'NORMAL' }), withDetail({ difficulty: 'hard' })];
+    expect(activityDifficulty({ id: 'x', plan: [] }, 'step1-memory', rounds)).toBe('hard');
+    expect(courseSpeed({ id: 'x', plan: [] }, rounds)).toBe('NORMAL');
+  });
+
+  it('진행 정보에 "난이도 없음"(null)으로 저장한 활동은 기록을 보지 않고 null', () => {
+    expect(activityDifficulty({ difficulty: { 'step4-coach': null } }, 'step4-coach', [withDetail({ difficulty: 'easy' })])).toBeNull();
+  });
+
+  it('알 수 없는 값은 버린다', () => {
+    expect(activityDifficulty({ difficulty: { a: 'weird' } }, 'b', [withDetail({ difficulty: 'weird' })])).toBeNull();
+    expect(courseSpeed({ speed: 'FAST' }, [withDetail({ speed: 'FAST' })])).toBeNull();
   });
 });

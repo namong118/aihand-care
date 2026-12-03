@@ -24,6 +24,8 @@
 - [x] 문제 만들기 `makeQuestion` (쉬움: 뜻=색, 보통: 섞임, 어려움: 항상 다름), 판정 `judge` (테스트 있음)
 - [x] 문제 1개 → 입력(색깔 카드 또는 화면 버튼) → 판정 → 로봇 반응 → 기록
 - [x] 한 회차 여러 문제(`makeRound`, 기본 5문제, 같은 문제 연달아 안 나옴), 문제 사이 간격(`gapMs`), 진행 표시(예: 2 / 5)
+- [x] 나의 시작 찾기 짧은 판 (2026-11-26 A): `ctx.settings.findStart`가 `true`면 난이도와 관계없이 **글자 뜻과 색이 늘 다른 문제 1개** (`roundQuestions`, `FIND_START_ROUND`, 2026-11-27 2개 → 1개). 해내시면 "해냄". 기록은 평소와 같고 대시보드가 `detail.findStart`를 붙인다
+- [x] 어려움 색 배경 (#127, 2026-11-29 A): 어려움(나의 시작 찾기 포함)에서는 글자 뒤 배경을 빨·파·노·초 중 **글자 뜻·글자 색과 모두 다른 색**으로 칠한다 (`COLORED_BG_DIFFICULTIES`, `bgColor`). 쉬움·보통은 어두운 배경. 글자에는 진한 테두리(`.stroop-stage.is-colored`)
 - [ ] 카드를 잠깐 스치듯 보여줬을 때도 답으로 칠지 정하기 (#17 종이 카드 실물 확인 때)
 - [x] 색 구분이 어려운 사용자를 위한 안내 (아래 참고)
 - [x] 로봇의 역할: 회차 시작 신호로 `ctx.robot.hello()`, 문제마다 `react('ok' | 'retry')`, 모두 맞히면 `hello()` 한 번 더 (`isPerfect`)
@@ -37,15 +39,15 @@
 이 활동은 색 자체를 보는 과제라서 문제 글자는 색으로만 구분된다. 대신:
 
 - 답하는 버튼에는 항상 색 이름 글자를 함께 쓴다. 실물 카드에도 색 이름을 인쇄하는 것을 권한다.
-- 노랑이 잘 보이도록 글자는 어두운 배경(`.stroop-stage`) 위에 표시한다.
+- 노랑이 잘 보이도록 글자는 어두운 배경(`.stroop-stage`) 위에 표시한다. 어려움에서만 색 배경 + 진한 글자 테두리 (#127).
 - 시작 화면에 "색깔이 잘 구분되지 않으시면 이 활동은 건너뛰셔도 괜찮아요."를 보여 준다 (2026-11-13 팀 결정, #15). 버튼의 색 이름 글자로는 문제 글자의 색을 대신 알려 줄 수 없어서, 다른 활동을 권하는 쪽으로 정했다. 건너뛰기는 코스 막대의 "이 활동 건너뛰기"나 "← 홈으로"를 쓰고, STEP 3에 따로 버튼을 만들지 않는다.
 
 ## 기록 (`ctx.log.record`)
 
 한 회차(여러 문제)가 끝날 때 한 번 기록한다. `total`은 문제 수, `done`은 맞힌 수, `avgReactionMs`는 문제별 반응 시간의 평균.
 
-공통 필드 + `detail: { difficulty, questions: [{ word, ink, congruent, picked, pickedWord, inputVia, reactionMs }, ...] }`
-(`word`·`ink`·`picked`는 `'red'` 같은 색 이름, `inputVia`는 `'card'` 또는 `'button'`)
+공통 필드 + `detail: { difficulty, questions: [{ word, ink, congruent, picked, pickedWord, bg, pickedBg, inputVia, reactionMs }, ...] }`
+(`word`·`ink`·`picked`·`bg`는 `'red'` 같은 색 이름, `bg`는 어두운 배경이면 `null`, `pickedBg`는 배경색 카드를 고른 경우, `inputVia`는 `'card'` 또는 `'button'`)
 
 ## 하지 말아야 할 것
 
