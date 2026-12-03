@@ -78,6 +78,7 @@ export function createScreen(container, poses, hand = null) {
   container.append(area);
   const labelOf = (name) => poses.find((p) => p.name === name)?.label ?? name;
   const sayOf = (step) => stepLine(step, labelOf);
+  const card = (...children) => h('div', { class: 'act-card' }, ...children);
   let gaugeBar = null;
   let gaugeText = null;
   let countText = null;
@@ -142,7 +143,7 @@ export function createScreen(container, poses, hand = null) {
           ),
         );
       set(
-        h('h2', { style: { margin: '0', 'font-size': '28px' } }, '어떤 손운동을 해 볼까요? 카드를 눌러 골라 주세요.'),
+        h('h2', { style: { margin: '0', 'font-size': '30px' } }, '어떤 손운동을 해 볼까요? 카드를 눌러 골라 주세요.'),
         h(
           'div',
           // grid-auto-rows: 1fr → 모든 줄 높이를 가장 높은 줄에 맞춘다 (제목이 2줄인 카드가 있어도 카드 크기가 모두 같게)
@@ -158,7 +159,8 @@ export function createScreen(container, poses, hand = null) {
         h(
           'div',
           { class: 'act-card' },
-          h('p', { class: 'act-question', style: { 'font-size': '40px' } }, routine.title),
+          // 제목 글씨는 다른 활동 소개 화면과 같은 기본값(act-question 60px)
+          h('p', { class: 'act-question' }, routine.title),
           h('p', { class: 'act-text' }, routine.description),
           h('p', { class: 'act-text' }, '로봇을 보면서 같은 손모양을 함께 만들어 주세요. 힘들면 건너뛰어도 괜찮아요.'),
         ),
@@ -193,7 +195,8 @@ export function createScreen(container, poses, hand = null) {
         visibility: 'hidden',
       });
       gaugeBar = h('div', { class: 'gauge-fill' });
-      gaugeText = h('span', { class: 'act-label' }, `유지: 0.0 / ${holdSec}초`);
+      // act-label 기본은 18px 라서 고령자 UX 기준(24px 이상)으로 올린다 (STEP 2 "손이 안 보여요"와 같은 방식)
+      gaugeText = h('span', { class: 'act-label', style: { 'font-size': '24px' } }, `유지: 0.0 / ${holdSec}초`);
       const gauge = h(
         'div',
         { class: 'gauge', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '0' },
@@ -216,7 +219,7 @@ export function createScreen(container, poses, hand = null) {
               h(
                 'div',
                 { style: { display: 'flex', 'flex-direction': 'column', gap: '6px', flex: '1 1 300px', 'min-width': '0' } },
-                h('p', { class: 'act-question', style: { 'font-size': '36px', 'line-height': '1.3' } }, sayOf(step)),
+                h('p', { class: 'act-question', style: { 'font-size': '44px', 'line-height': '1.3' } }, sayOf(step)),
                 h('p', { class: 'act-text' }, `손모양: ${labelOf(step.pose)} — 로봇처럼 ${holdSec}초 동안 해 주세요.`),
               ),
               countText,
@@ -267,9 +270,10 @@ export function createScreen(container, poses, hand = null) {
         method === 'skipped'
           ? message(REST_SKIPPED_TEXT, 'info')
           : message(`${REST_DONE_TEXT} (${METHOD_TEXT[method]})`, 'good'),
-        next
-          ? h('p', {}, `잠깐 쉬어요. 다음 동작: ${sayOf(next)}`)
-          : h('p', {}, '마지막 동작이었어요.'),
+        // 다른 활동처럼 카드(act-card) 안에 문장을 넣는다
+        card(
+          h('p', { class: 'act-text' }, next ? `잠깐 쉬어요. 다음 동작: ${sayOf(next)}` : '마지막 동작이었어요.'),
+        ),
       );
       // 다음 동작 문구는 다음 동작 화면에서 읽으므로 여기서는 짧게만 읽는다 (쉬는 시간 2초)
       speak(method === 'skipped' ? REST_SKIPPED_VOICE : REST_DONE_TEXT);
@@ -278,8 +282,11 @@ export function createScreen(container, poses, hand = null) {
     finish({ total, done, skipped, methods }) {
       set(
         message(FINISH_TEXT, 'good'),
-        h('p', {}, `동작 ${total}개 중 ${done}개를 함께 했어요${skipped ? ` (건너뜀 ${skipped}개)` : ''}.`),
-        h('p', { class: 'mock-status' }, `손 인식 ${methods.detected} · 버튼 ${methods.manual} · 건너뜀 ${methods.skipped}`),
+        // 다른 활동 끝 화면처럼 카드 안에 넣고, 글씨는 모두 24px(act-text)
+        card(
+          h('p', { class: 'act-text' }, `동작 ${total}개 중 ${done}개를 함께 했어요${skipped ? ` (건너뜀 ${skipped}개)` : ''}.`),
+          h('p', { class: 'act-text' }, `손 인식 ${methods.detected} · 버튼 ${methods.manual} · 건너뜀 ${methods.skipped}`),
+        ),
       );
       speak(FINISH_TEXT);
     },
