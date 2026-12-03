@@ -5,13 +5,7 @@ import { h, button, message } from '../../ui/components.js';
 import { handIcon } from '../../ui/icons.js';
 import { speak } from '../../ui/voice.js';
 import { camBox, withCam } from '../../ui/cam-box.js';
-import { stepLine, progressTexts, OLD_HAND_TEXT, REST_DONE_TEXT, REST_SKIPPED_TEXT, REST_SKIPPED_VOICE, FINISH_TEXT } from './logic.js';
-
-const METHOD_TEXT = {
-  detected: '손 인식으로 확인',
-  manual: '"따라 했어요" 버튼',
-  skipped: '건너뜀',
-};
+import { stepLine, progressTexts, pickPraise, OLD_HAND_TEXT, MANUAL_HINT_TEXT, REST_SKIPPED_TEXT, REST_SKIPPED_VOICE, FINISH_TEXT } from './logic.js';
 
 /**
  * 루틴 카드 배치: 항상 2열 (루틴 4개면 2×2). 300px 보다 좁아지는 화면에서만 1열.
@@ -305,10 +299,11 @@ export function createScreen(container, poses, hand = null) {
 
     /** 동작 사이 쉬는 시간: 어떻게 마쳤는지 + 다음 동작 안내. next 가 없으면 마지막 동작 */
     rest(method, next) {
-      const msg =
-        method === 'skipped'
-          ? message(REST_SKIPPED_TEXT, 'info')
-          : message(`${REST_DONE_TEXT} (${METHOD_TEXT[method]})`, 'good');
+      // 따라 했으면 칭찬 하나를 무작위로 ("좋아요!" / "최고예요!" / "잘하셨어요!"). 손 인식·버튼 구분은 화면에 쓰지 않는다 (기록에만).
+      // 버튼으로 넘어갔으면 줄을 바꿔 "다음에는 손을 카메라에 잘 보여 주세요."를 덧붙인다 (2026-12-03 B)
+      const praise = pickPraise();
+      const msg = method === 'skipped' ? message(REST_SKIPPED_TEXT, 'info') : message(praise, 'good');
+      if (method === 'manual') msg.append(h('br'), MANUAL_HINT_TEXT);
       msg.style.textAlign = 'center';
       set(
         msg,
@@ -317,7 +312,7 @@ export function createScreen(container, poses, hand = null) {
         card(h('p', { class: 'act-text', style: { 'text-align': 'center' } }, next ? '잠깐 쉬어요.' : '마지막 동작이었어요.')),
       );
       // 다음 동작 문구는 다음 동작 화면에서 읽으므로 여기서는 짧게만 읽는다 (쉬는 시간 2초)
-      speak(method === 'skipped' ? REST_SKIPPED_VOICE : REST_DONE_TEXT);
+      speak(method === 'skipped' ? REST_SKIPPED_VOICE : praise);
     },
 
     /**
