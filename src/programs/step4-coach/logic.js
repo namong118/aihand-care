@@ -203,10 +203,27 @@ export const REST_SKIPPED_VOICE = '괜찮아요.';
 /** 루틴을 마쳤을 때 */
 export const FINISH_TEXT = '오늘 손운동을 함께 마쳤어요. 수고하셨어요!';
 
+/** 루틴 고르기 화면 제목 (화면 글자, 음성) */
+export const CHOOSER_TEXT = '어떤 손운동을 해 볼까요? 카드를 눌러 골라 주세요.';
+
+/** 루틴 소개 화면의 공통 안내 (화면 글자) */
+export const INTRO_GUIDE_TEXT = '로봇을 보면서 같은 손모양을 함께 만들어 주세요. 힘들면 건너뛰어도 괜찮아요.';
+
+/**
+ * 루틴 소개 화면에서 읽는 말: 루틴 이름 + 설명 + 공통 안내 (화면에 보이는 글자 그대로).
+ * 숫자 기억·색깔손이 시작 화면에서 안내를 읽는 것과 맞춘다 (2026-12-03 B)
+ */
+export function introLine(routine) {
+  return `${routine.title}. ${routine.description} ${INTRO_GUIDE_TEXT}`;
+}
+
 /** STEP 4에서 음성으로 읽을 수 있는 문구 전부 (음성 파일 만들기용). routines: data/routines.json, poses: data/poses.json */
 export function voiceLines(routines, poses) {
   const labelOf = (name) => poses.find((p) => p.name === name)?.label ?? name;
-  const lines = [OLD_HAND_TEXT, REST_DONE_TEXT, REST_SKIPPED_VOICE, FINISH_TEXT];
-  for (const routine of routines) for (const step of routine.steps) lines.push(stepLine(step, labelOf));
+  const lines = [CHOOSER_TEXT, OLD_HAND_TEXT, REST_DONE_TEXT, REST_SKIPPED_VOICE, FINISH_TEXT];
+  for (const routine of routines) {
+    lines.push(introLine(routine));
+    for (const step of routine.steps) lines.push(stepLine(step, labelOf));
+  }
   return lines;
 }

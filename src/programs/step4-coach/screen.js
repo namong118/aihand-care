@@ -3,9 +3,20 @@
 
 import { h, button, message } from '../../ui/components.js';
 import { handIcon } from '../../ui/icons.js';
-import { speak } from '../../ui/voice.js';
+import { speak, stopSpeaking } from '../../ui/voice.js';
 import { camBox, withCam } from '../../ui/cam-box.js';
-import { stepLine, progressTexts, OLD_HAND_TEXT, REST_DONE_TEXT, REST_SKIPPED_TEXT, REST_SKIPPED_VOICE, FINISH_TEXT } from './logic.js';
+import {
+  stepLine,
+  progressTexts,
+  OLD_HAND_TEXT,
+  REST_DONE_TEXT,
+  REST_SKIPPED_TEXT,
+  REST_SKIPPED_VOICE,
+  FINISH_TEXT,
+  CHOOSER_TEXT,
+  INTRO_GUIDE_TEXT,
+  introLine,
+} from './logic.js';
 
 const METHOD_TEXT = {
   detected: '손 인식으로 확인',
@@ -182,7 +193,7 @@ export function createScreen(container, poses, hand = null) {
           ),
         );
       set(
-        h('h2', { style: { margin: '0', 'font-size': '30px' } }, '어떤 손운동을 해 볼까요? 카드를 눌러 골라 주세요.'),
+        h('h2', { style: { margin: '0', 'font-size': '30px' } }, CHOOSER_TEXT),
         h(
           'div',
           // grid-auto-rows: 1fr → 모든 줄 높이를 가장 높은 줄에 맞춘다 (제목이 2줄인 카드가 있어도 카드 크기가 모두 같게)
@@ -190,6 +201,7 @@ export function createScreen(container, poses, hand = null) {
           items.map(card),
         ),
       );
+      speak(CHOOSER_TEXT);
     },
 
     /** 루틴 소개. onBack 이 있으면 "다른 손운동 고르기" 버튼도 보여 준다 (루틴이 여러 개일 때) */
@@ -202,13 +214,18 @@ export function createScreen(container, poses, hand = null) {
           // 제목 글씨는 다른 활동 소개 화면과 같은 기본값(act-question 60px)
           h('p', { class: 'act-question' }, routine.title),
           h('p', { class: 'act-text' }, routine.description),
-          h('p', { class: 'act-text' }, '로봇을 보면서 같은 손모양을 함께 만들어 주세요. 힘들면 건너뛰어도 괜찮아요.'),
+          h('p', { class: 'act-text' }, INTRO_GUIDE_TEXT),
         ),
         centerRow(
-          onceButton('시작하기', onStart),
+          // 시작하면 소개 읽기를 멈춘다. 로봇 시범 동안 소개가 이어지지 않게
+          onceButton('시작하기', () => {
+            stopSpeaking();
+            onStart();
+          }),
           onBack ? onceButton('다른 손운동 고르기', onBack, { variant: 'secondary' }) : null,
         ),
       );
+      speak(introLine(routine));
     },
 
     /** 로봇 시범을 기다리는 동안 ("로봇 시범을 봐 주세요."). 글상자를 두 배쯤 높게, 글자는 가운데 (2026-12-03 B) */
