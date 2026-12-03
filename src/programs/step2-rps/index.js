@@ -193,7 +193,8 @@ async function playQuestion(ctx, screen, s, q, index, total) {
     const text = explain(q.conditionId, q.robotHand);
     speak(text);
     const next = waitClick(s, (onNext) =>
-      screen.reveal({ text, answers: result.answers, isLast: index === total }, onNext),
+      // 나의 시작 찾기면 버튼 글자를 "다음으로" (기록되면 대시보드가 다음 활동으로 넘긴다)
+      screen.reveal({ text, answers: result.answers, isLast: index === total, findStart: Boolean(ctx.settings.findStart) }, onNext),
     );
     for (let i = 0; i < result.answers.length && s.alive; i++) {
       if (i > 0) await wait(restMs(ctx)); // 앞 손을 볼 시간

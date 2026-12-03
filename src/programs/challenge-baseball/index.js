@@ -159,8 +159,9 @@ async function playGame(ctx, screen, s, level) {
   }
 
   // 4) 끝: 맞혔으면 칭찬, 아니면 정답을 화면과 로봇 손가락으로 함께 확인
-  const again = () => start(ctx, screen, s, level);
-  const levels = () => showLevels(ctx, screen, s);
+  // 나의 시작 찾기면 "한 판 더 하기"·"단계 바꾸기"를 보여 주지 않는다 (기록되면 대시보드가 다음으로 넘긴다)
+  const again = ctx.settings.findStart ? null : () => start(ctx, screen, s, level);
+  const levels = ctx.settings.findStart ? null : () => showLevels(ctx, screen, s);
   if (solved) {
     screen.solved({ secret, tries: history.length }, again, levels);
     await robot(ctx.robot.react('ok'));

@@ -348,7 +348,7 @@ export function createScreen(container, hand = null) {
     },
 
     /** 두 번째도 맞지 않을 때: 답을 함께 확인하고 로봇이 그 손을 보여 준다 */
-    reveal({ text, answers, isLast }, onNext) {
+    reveal({ text, answers, isLast, findStart = false }, onNext) {
       // 정답이 둘이면 두 손을 나란히 보여 주고, 로봇도 차례로 보여 준다 (#18)
       const robotText =
         answers.length > 1
@@ -365,7 +365,7 @@ export function createScreen(container, hand = null) {
             h('p', { class: 'act-text', style: { color: 'var(--c-text)' } }, robotText),
           ),
         ),
-        h('div', { class: 'row' }, button(isLast ? '활동 기록 보기' : '다음 문제', onNext)),
+        h('div', { class: 'row' }, button(findStart ? '다음으로' : isLast ? '활동 기록 보기' : '다음 문제', onNext)),
       );
     },
 
