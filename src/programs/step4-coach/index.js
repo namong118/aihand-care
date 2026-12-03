@@ -13,6 +13,7 @@ import {
   roundCount,
   restMs,
   summarizeSteps,
+  finishRows,
   stepCountOf,
   needsChooser,
 } from './logic.js';
@@ -117,7 +118,7 @@ async function playRound(ctx, screen, s, routine) {
   }
 
   const summary = summarizeSteps(results);
-  screen.finish(summary);
+  screen.finish(summary, finishRows(steps, results));
   // 코칭은 맞고 틀림이 없으므로 끝나면 항상 칭찬 반응
   await ctx.robot.react('ok');
   await ctx.robot.rest();

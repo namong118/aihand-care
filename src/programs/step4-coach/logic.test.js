@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { voiceLines as step4VoiceLines, stepLine, OLD_HAND_TEXT, REST_DONE_TEXT, REST_SKIPPED_VOICE, FINISH_TEXT } from './logic.js';
+import { voiceLines as step4VoiceLines, stepLine, OLD_HAND_TEXT, REST_DONE_TEXT, REST_SKIPPED_VOICE, FINISH_TEXT, finishRows, POSE_SHORT, progressTexts } from './logic.js';
 import {
   expandRoutine,
   holdMsOf,
@@ -245,5 +245,38 @@ describe('음성 문구 (#61)', () => {
     const lines = step4VoiceLines(routines, poses);
     expect(lines).toEqual(expect.arrayContaining(['주먹을 쥐어 보세요', '주먹(바위)', OLD_HAND_TEXT, REST_DONE_TEXT, REST_SKIPPED_VOICE, FINISH_TEXT]));
     expect(lines).not.toContain('하나');
+  });
+});
+
+describe('finishRows (끝 화면 동작 목록)', () => {
+  const steps = [{ pose: 'ROCK' }, { pose: 'PAPER' }, { pose: 'THUMB' }];
+
+  it('동작마다 짧은 이름과 한마디: 손 인식·버튼은 "통과!", 건너뛴 것은 "건너뜀"', () => {
+    const rows = finishRows(steps, [{ method: 'detected' }, { method: 'manual' }, { method: 'skipped' }]);
+    expect(rows).toEqual([
+      { pose: 'ROCK', name: '주먹', status: '통과!', done: true },
+      { pose: 'PAPER', name: '손 펴기', status: '통과!', done: true },
+      { pose: 'THUMB', name: '엄지 척', status: '건너뜀', done: false },
+    ]);
+  });
+
+  it('루틴의 모든 손모양에 짧은 이름이 있다', () => {
+    const used = new Set(routines.flatMap((r) => r.steps.map((s) => s.pose)));
+    for (const pose of used) expect(POSE_SHORT[pose]).toBeTruthy();
+  });
+
+  it('모르는 손모양은 이름 대신 pose 그대로, 모르는 완료 방식은 오류', () => {
+    expect(finishRows([{ pose: 'NEW' }], [{ method: 'manual' }])[0].name).toBe('NEW');
+    expect(() => finishRows(steps, [{ method: 'oops' }])).toThrow();
+  });
+});
+
+describe('progressTexts (동작 화면 진행 표시)', () => {
+  it('반복이 있으면 동작과 반복을 따로', () => {
+    expect(progressTexts({ index: 4, count: 6, round: 2, rounds: 3 })).toEqual({ step: '6동작 중 4번째', round: '3번 반복 중 2번째' });
+  });
+
+  it('반복이 1번이면 반복 표시 없음', () => {
+    expect(progressTexts({ index: 1, count: 5, round: 1, rounds: 1 })).toEqual({ step: '5동작 중 1번째', round: null });
   });
 });
