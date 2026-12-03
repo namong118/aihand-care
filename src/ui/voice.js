@@ -2,7 +2,7 @@
 //
 // 1) 미리 만든 음성 파일(public/voice/*.wav)이 있으면 그것을 재생한다.
 //    라즈베리파이 Chromium 에는 한국어 음성이 없어서 브라우저 음성(speechSynthesis)이 소리 없이 넘어간다 (docs/hardware-check.md 5번).
-//    파일은 Windows 한국어 음성(Heami)으로 만든다: npm run voice (docs/voice.md)
+//    파일은 오프라인 한국어 음성 Supertonic(1번 목소리)으로 만든다: npm run voice (docs/voice.md)
 // 2) 문구의 문장 중 하나라도 파일이 없으면 브라우저 음성으로 읽는다 (Windows Chrome 은 Heami 로 들린다).
 //    개발 중에는 콘솔에 "음성 파일 없음"을 알린다 → npm run voice 를 다시 실행하면 된다.
 //

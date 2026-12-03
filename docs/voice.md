@@ -2,6 +2,8 @@
 
 라즈베리파이 Chromium에는 한국어 음성이 없어서 브라우저 음성(`speechSynthesis`)이 소리 없이 넘어간다 (`docs/hardware-check.md` 5번).
 그래서 **음성 파일을 미리 만들어** 앱에 넣는다 (`docs/decisions.md` 5번).
+목소리는 오프라인 한국어 음성 **Supertonic 3**(sherpa-onnx) **1번 목소리·품질 5** (2026-11-25 D가 들어 보고 정함. 그전에는 Windows Heami).
+앱이 실행 중에 음성을 만드는 일은 없다. 코스 끝 인사도 미리 쓴 문장을 무작위로 골라 미리 만든 파일로 읽는다 (2026-12-03, PR #159에서 AI를 쓰지 않기로 함).
 
 ## 어떻게 동작하나
 
@@ -16,10 +18,11 @@
 | 파일 | 하는 일 |
 |---|---|
 | `src/ui/voice.js` | 재생 (파일 → 없으면 브라우저 음성) |
-| `src/ui/voice-text.js` | 문장 나누기, 읽기 바꾸기("5문제" → "다섯 문제"), 파일 이름 |
+| `src/ui/voice-text.js` | 문장 나누기, 읽기 바꾸기("5문제" → "다섯 문제", "1번" → "일 번"), 파일 이름 |
 | `src/programs/voice-lines.js` | STEP 1~4의 `voiceLines()`를 모은다 |
-| `scripts/make-voice.js`, `scripts/make-voice.ps1` | 음성 파일 만들기 |
-| `public/voice/*.wav` | 음성 파일 (문장 하나에 하나, 16kHz 모노, 앞뒤 무음 다듬음) |
+| `scripts/make-voice.js` | 음성 파일 만들기 (`npm run voice`) |
+| `scripts/supertonic.py` | Supertonic 목소리 설정 한곳. `npm run voice`가 부른다 (`batch`) |
+| `public/voice/*.wav` | 음성 파일 (문장 하나에 하나, 22,050Hz 모노, 앞뒤 무음 다듬음) |
 | `src/data/voice.json` | 문장 ↔ 파일 표 |
 
 ## 문구를 고치거나 새로 넣을 때
@@ -27,26 +30,46 @@
 1. 프로그램 문구를 고친다. 음성으로 읽는 문구는 각 프로그램의 `voiceLines()`에 들어 있어야 한다
    - STEP 1 `logic.js`, STEP 2 `logic.js`, STEP 3 `lines.js`, STEP 4 `logic.js` (아래쪽 "음성 안내")
    - STEP 4 동작 문구는 `src/data/routines.json`의 `say`
-2. **Windows**에서 `npm run voice`
+2. `npm run voice` (Windows·라즈베리파이·맥 모두. 처음 한 번 아래 "Supertonic 준비")
    - 새 문장만 파일을 만들고, 쓰지 않는 파일은 지운다. 모두 다시 만들려면 `npm run voice -- --all`
 3. `npm test`: `src/ui/voice-files.test.js`가 모든 문장에 파일이 있는지 확인한다
 4. 바뀐 `public/voice/`와 `src/data/voice.json`도 함께 커밋한다
 
-## 음성
+## 음성 (Supertonic)
 
-- Windows 기본 한국어 음성 **Microsoft Heami**, 빠르기 `-1`(조금 천천히)
-- Heami가 없다는 오류가 나면: Windows 설정 > 시간 및 언어 > 음성 > 음성 추가 > 한국어
-- 개수를 세는 말 앞의 숫자는 우리말 수로 읽는다: `5문제` → "다섯 문제", `3개` → "세 개", `5판` → "다섯 판". 번호(`문제 3번`)는 그대로 "삼 번"
-- 발음이 어색한 문장이 있으면 `src/ui/voice-text.js`의 `toSpoken`에 바꿀 규칙을 넣는다 (화면 글자는 그대로)
+- **Supertonic 3** int8 (sherpa-onnx 변환, 모델 코드 MIT·모델 OpenRAIL-M), **1번 목소리**, **품질(num_steps) 5**, CPU 2개. 설정은 `scripts/supertonic.py` 맨 위 한곳
+  - 고른 이유 (2026-11-25, 노트북 + 자브라로 들어 봄): 목소리 10가지 중 1번. 품질 3은 어색했고 8은 느렸다. CPU 4개로 늘려도 거의 빨라지지 않았다
+- 숫자 읽기 (`toSpoken`, 화면 글자는 그대로):
+  - 개수(`개·문제·판`) 앞은 우리말 수: `5문제` → "다섯 문제", `3개` → "세 개"
+  - 번호·시간(`번·초·분`) 앞은 한자어 수: `1번` → "일 번", `3초` → "삼 초". 숫자 그대로 두면 Supertonic 이 "1번"을 "한 번"으로 읽었다
+  - **횟수는 숫자 말고 글자로 쓴다**: "세 번 해 보세요" (O), "3번 해 보세요" (X, "삼 번"으로 읽힌다). `번`은 번호로만 읽기 때문이다
+- 발음이 어색한 문장이 있으면 `toSpoken`에 바꿀 규칙을 넣는다
+
+### Supertonic 준비 (처음 한 번)
+
+프로젝트 밖 `~/aihand-ai/`에 둔다 (앱 저장소에 넣지 않는다).
+
+```bash
+# 1) Python 가상환경 + sherpa-onnx
+python -m venv ~/aihand-ai/tts-venv
+~/aihand-ai/tts-venv/Scripts/python -m pip install sherpa-onnx      # 라즈베리파이·맥: tts-venv/bin/python
+# 2) 모델 (sherpa-onnx 공식 릴리스, 약 122MB)
+mkdir -p ~/aihand-ai/tts-models && cd ~/aihand-ai/tts-models
+curl -LO https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2
+tar xjf sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2
+```
+
+- 다른 곳에 두었으면 `VOICE_PYTHON`(python 경로), `VOICE_MODEL_DIR`(모델 폴더)로 알려 준다
+- 133문장을 처음 만드는 데 노트북에서 약 5분
 
 ## 박자 ("가위, 바위, 보!")
 
 STEP 2는 "보!"를 부른 순간 로봇에 손을 내라고 보내고, 동시에 모드는 그 순간을 기준으로 제때 냈는지 판정한다. 그래서 소리가 늦게 나면 안 된다.
 
-- Heami는 문장 앞에 약 0.18초, 뒤에 약 0.85초 무음을 넣는다 → `npm run voice`가 **앞 0.03초, 뒤 0.3초**만 남기고 자른다 (뒤 0.3초는 문장을 이어 읽을 때의 쉼)
+- 음성 엔진은 문장 앞뒤에 무음을 넣는다 (Heami 앞 약 0.18초) → `supertonic.py`가 **앞 0.03초, 뒤 0.3초**만 남기고 자른다 (뒤 0.3초는 문장을 이어 읽을 때의 쉼)
+- Supertonic 파일(2026-11-25): "가위"·"바위"·"보!"의 소리는 0.3~0.43초 안에 끝나서 박자(0.75초)보다 짧다
 - `voice.js`는 파일마다 Audio 하나를 만들어 다시 쓴다. STEP 2는 화면을 열 때 `preloadVoice('가위', '바위', '보!')`로 미리 불러 둔다
-- 2026-11-24 노트북(Chrome) 측정: 부른 순간부터 재생 시작까지 처음 12~18ms, 그다음부터 1~7ms. 파일 앞 무음 30ms를 더해도 "보!"는 0.05초 안에 들린다 (고치기 전에는 앞 무음만 0.18초)
-- 소리 파일 길이(가위 0.7초)가 박자(0.75초)보다 짧아서 다음 구호가 앞 구호를 자르지 않는다
+- 2026-11-24 노트북(Chrome) 측정: 부른 순간부터 재생 시작까지 처음 12~18ms, 그다음부터 1~7ms. 파일 앞 무음을 더해도 "보!"는 0.1초 안에 들린다
 
 ## 읽는 것과 읽지 않는 것
 
