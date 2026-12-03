@@ -9,38 +9,56 @@ import { camBox, withCam } from '../../ui/cam-box.js';
 import praiseGood from './images/praise-good.png';
 import praiseWellDone from './images/praise-well-done.png';
 import praiseBest from './images/praise-best.png';
+import routineBasicGrip from './images/routine-basic-grip.png';
+import routineFingerCount from './images/routine-finger-count.png';
+import routineHappyMeeting from './images/routine-happy-meeting.png';
+import routineDayClosing from './images/routine-day-closing.png';
 import { stepLine, progressTexts, makePraisePicker, OLD_HAND_TEXT, MANUAL_HINT_TEXT, REST_SKIPPED_TEXT, REST_SKIPPED_VOICE, FINISH_TEXT } from './logic.js';
 
 /**
  * 루틴 카드 배치: 항상 2열 (루틴 4개면 2×2). 300px 보다 좁아지는 화면에서만 1열.
  * 홈 카드(home-grid)는 카드 최소 폭이 460px 라서, 로봇이 Mock 일 때 오른쪽에 가상 로봇손 칸이 붙으면
  * 활동 화면 폭이 좁아져 1열(1×4)이 된다. 카드 최소 폭을 "폭의 절반"으로 잡아 그때도 2열이 되게 한다.
- * 카드 사이 간격은 16px (아래 grid 의 gap 과 같은 값). 홈(24px)보다 좁혀 세로 공간을 아낀다.
+ * 카드 사이 간격은 12px (아래 grid 의 gap 과 같은 값). 홈(24px)보다 좁혀 세로 공간을 아낀다 (루틴 그림이 들어가서 16px → 12px).
  */
 const CHOOSER_COLUMNS =
-  'repeat(auto-fit, minmax(min(100%, max(300px, calc((100% - 16px) / 2))), 1fr))';
+  'repeat(auto-fit, minmax(min(100%, max(300px, calc((100% - 12px) / 2))), 1fr))';
 
 /** 루틴 카드(버튼) 모양. 홈 코스 카드처럼 STEP 4 파스텔 면 (시안 v11). 테두리 없이 높이를 줄인다 */
 const CHOOSER_CARD_STYLE = {
-  'text-align': 'left',
+  'text-align': 'center',
   font: 'inherit',
   color: 'inherit',
   cursor: 'pointer',
-  padding: '18px 24px',
+  padding: '12px 20px',
   gap: '6px',
   'min-height': '64px',
+  'align-items': 'center', // 제목·그림·"고르기 ›" 모두 가운데 (2026-12-03 B)
   'justify-content': 'center', // 옆 카드 제목이 2줄이라 카드가 높아져도 내용은 세로 가운데
   border: '0',
   background: 'var(--step-bg)',
 };
 
-/** 카드 오른쪽 위 "고르기 ›" 표시 (시작하기 버튼과 같은 색) */
+/**
+ * 루틴 그림 (2026-12-03 B가 준비, images/routine-<루틴 id>.png). 그림이 없는 루틴은 그림 없이 제목만.
+ * 높이는 시연 화면(1280×720) 코스 진행 중에도 카드 4개가 스크롤 없이 보이도록 정했다 (CHOOSER_ART_PX)
+ */
+const ROUTINE_ART = {
+  'basic-grip': routineBasicGrip,
+  'finger-count': routineFingerCount,
+  'happy-meeting': routineHappyMeeting,
+  'day-closing': routineDayClosing,
+};
+const CHOOSER_ART_PX = 72;
+
+/** 카드 아래쪽 "고르기 ›" 표시 (시작하기 버튼과 같은 색) */
 const CHOOSER_GO_STYLE = {
   flex: 'none',
   background: 'var(--step-btn)',
   color: '#FFFFFF',
   'font-size': '24px', // 고령자 UX 기본값: 글씨 24px 이상 (#101)
   'font-weight': '600',
+  'line-height': '1.3', // 글꼴에 따라 높이가 달라지지 않게 (라즈베리파이 Noto Sans CJK)
   padding: '6px 16px',
   'border-radius': 'var(--r-start)',
   'white-space': 'nowrap',
@@ -180,24 +198,19 @@ export function createScreen(container, poses, hand = null) {
               onPick(routine);
             },
           },
-          // 한 줄: 왼쪽 제목, 오른쪽 "고르기 ›". 카드가 좁으면 제목만 줄을 바꾼다
-          h(
-            'span',
-            { style: { display: 'flex', 'align-items': 'center', gap: '12px' } },
-            h(
-              'span',
-              { style: { flex: '1', 'min-width': '0', 'font-size': '28px', 'font-weight': '600', 'line-height': '1.3' } },
-              routine.title,
-            ),
-            h('span', { style: CHOOSER_GO_STYLE }, '고르기 ›'),
-          ),
+          // 위에서부터 제목 → 루틴 그림 → "고르기 ›", 모두 가운데 (2026-12-03 B)
+          h('span', { style: { 'font-size': '28px', 'font-weight': '600', 'line-height': '1.3' } }, routine.title),
+          ROUTINE_ART[routine.id]
+            ? h('img', { src: ROUTINE_ART[routine.id], alt: '', style: { height: `${CHOOSER_ART_PX}px`, width: 'auto' } })
+            : null,
+          h('span', { style: CHOOSER_GO_STYLE }, '고르기 ›'),
         );
       set(
         h('h2', { style: { margin: '0', 'font-size': '30px' } }, '어떤 손운동을 해 볼까요? 카드를 눌러 골라 주세요.'),
         h(
           'div',
           // grid-auto-rows: 1fr → 모든 줄 높이를 가장 높은 줄에 맞춘다 (제목이 2줄인 카드가 있어도 카드 크기가 모두 같게)
-          { class: 'home-grid', style: { 'grid-template-columns': CHOOSER_COLUMNS, 'grid-auto-rows': '1fr', gap: '16px' } },
+          { class: 'home-grid', style: { 'grid-template-columns': CHOOSER_COLUMNS, 'grid-auto-rows': '1fr', gap: '12px' } },
           items.map(card),
         ),
       );
