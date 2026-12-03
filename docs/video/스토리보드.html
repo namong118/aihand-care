@@ -186,6 +186,9 @@
     <button id="srtDl" hidden title="파일 이름 끝 .txt를 지우면 .srt가 돼요">자막 SRT 받기 (.txt)</button>
     <button id="srtCopy">자막 SRT 복사</button>
     <button id="jsonCopy">데이터 복사</button>
+    <button id="exportBtn" title="고친 내용이 들어 있는 스토리보드 파일을 받아요. 이 파일을 보내 주면 돼요">수정본 파일로 받기</button>
+    <button id="importBtn" title="팀원이 보낸 수정본 파일(.html)을 열어 이 화면에 가져와요">수정본 불러오기</button>
+    <input type="file" id="importIn" accept=".html,.htm,.json" hidden>
   </div>
 </div>
 <div class="banner" id="draft" data-sb hidden>
@@ -471,7 +474,7 @@ const STANDALONE = window.top === window;
 function updStatus() {
   const s = $('status'); const d = dirty();
   s.className = 'status' + (readOnly || !art ? ' ro' : d ? ' dirty' : '');
-  s.textContent = saving ? '저장하는 중…' : STANDALONE ? '이 주소에서는 저장되지 않아요. 고친 내용은 이 브라우저에만 남아요 (자막 SRT 받기·복사는 돼요)' : readOnly ? '보기 전용 (저장 권한 없음, 고친 내용은 이 브라우저에만 남아요)' : !art ? '저장 기능 연결 중… (고친 내용은 이 브라우저에 임시 저장돼요)' : d ? '저장하지 않은 고침이 있어요' : '저장됨';
+  s.textContent = saving ? '저장하는 중…' : STANDALONE ? '여기서는 [저장]이 없어요. 다 고친 뒤 [수정본 파일로 받기]로 받은 파일을 보내 주세요' : readOnly ? '보기 전용 (저장 권한 없음, 고친 내용은 이 브라우저에만 남아요)' : !art ? '저장 기능 연결 중… (고친 내용은 이 브라우저에 임시 저장돼요)' : d ? '저장하지 않은 고침이 있어요' : '저장됨';
   $('saveBtn').hidden = STANDALONE;
   $('saveBtn').disabled = !art || readOnly || !d || saving;
   $('undoBtn').disabled = !hist.length && JSON.stringify(D) === lastSnap;
@@ -523,6 +526,54 @@ let downloads = null;
 $('srtDl').onclick = async () => {
   if (STANDALONE) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([srt()], { type: 'text/plain' })); a.download = '자막_초안.srt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return; }
   try { await downloads.save({ filename: '자막_초안.srt.txt', data: srt() }); toast('받은 파일 이름 끝의 .txt를 지우면 캡컷에서 SRT로 불러올 수 있어요.'); } catch { toast('파일을 받지 못했어요. [자막 SRT 복사]를 써 주세요.'); }
+};
+
+/* ---------- 수정본 주고받기 ---------- */
+function stamp() { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getMonth() + 1}월${d.getDate()}일_${p(d.getHours())}${p(d.getMinutes())}`; }
+$('exportBtn').onclick = async () => {
+  commit(true);
+  const name = `스토리보드_수정본_${stamp()}.html`;
+  const html = buildHtml({ ...D, updatedAt: new Date().toISOString() });
+  if (STANDALONE || !downloads) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } else {
+    try { await downloads.save({ filename: name, data: html }); } catch { return toast('파일을 받지 못했어요. 다시 눌러 주세요.'); }
+  }
+  toast(`"${name}" 파일을 받았어요. 이 파일을 주연님께 보내 주세요.`);
+};
+$('importBtn').onclick = () => $('importIn').click();
+function readData(text) {
+  let data = null;
+  try { data = JSON.parse(text); } catch {
+    const m = /<script[^>]*id="sb-data"[^>]*>([\s\S]*?)<\/script>/.exec(text);
+    if (m) try { data = JSON.parse(m[1]); } catch {}
+  }
+  if (!data || !Array.isArray(data.scenes) || !data.scenes.length) return null;
+  const str = (v) => (v == null ? '' : String(v));
+  const num = (v, lo, hi, dflt) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : dflt; };
+  return {
+    ...D,
+    info: { sub: str(data.info?.sub), facts: Array.isArray(data.info?.facts) ? data.info.facts.map(str) : [] },
+    scenes: data.scenes.map((sc, i) => ({
+      id: str(sc.id) || 's' + Date.now() + i, title: str(sc.title), part: str(sc.part), dur: Math.round(num(sc.dur, 1, 600, 10)),
+      color: /^#[0-9a-f]{6}$/i.test(sc.color) ? sc.color : '#DFE8FB', ov: str(sc.ov), full: str(sc.full), cam: str(sc.cam),
+      shoot: str(sc.shoot), edit: str(sc.edit), voice: str(sc.voice),
+      blocks: (Array.isArray(sc.blocks) ? sc.blocks : []).map((b) => ({ k: KINDS[b.k] ? b.k : 'screen', x: num(b.x, 0, 100, 0), y: num(b.y, 0, 100, 0), w: num(b.w, 1, 100, 20), h: num(b.h, 1, 100, 20), t: str(b.t) })),
+      subs: (Array.isArray(sc.subs) ? sc.subs : []).map((x) => { const o = { at: num(x.at, 0, 600, 0), text: str(x.text) }; if (x.len) o.len = num(x.len, 1, 600, 4); return o; }),
+    })),
+    checks: Array.isArray(data.checks) ? data.checks.map((c) => ({ text: str(c.text), done: !!c.done })) : D.checks,
+  };
+}
+$('importIn').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const next = readData(await f.text());
+  if (!next) return toast('스토리보드 수정본 파일이 아니에요. [수정본 파일로 받기]로 받은 파일인지 확인해 주세요.');
+  const cur = readData(JSON.stringify(D)); const before = new Map(cur.scenes.map((sc) => [sc.id, JSON.stringify(sc)]));
+  const changedN = next.scenes.filter((sc) => before.get(sc.id) !== JSON.stringify(sc)).length + cur.scenes.filter((sc) => !next.scenes.some((x) => x.id === sc.id)).length;
+  commit(true); hist.push(JSON.stringify(D)); D = next; lastSnap = JSON.stringify(D);
+  renderAll(); saveDraft(); updStatus();
+  toast(`"${f.name}"을 불러왔어요. 달라진 장면 ${changedN}개. 확인한 뒤 ${STANDALONE ? '[수정본 파일로 받기]' : '[저장]'} 버튼을 눌러 주세요. 취소하려면 [되돌리기].`, true);
 };
 
 /* ---------- 장면 카드 버튼 ---------- */
