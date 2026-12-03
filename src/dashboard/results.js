@@ -4,7 +4,8 @@
 // 묶기·계산은 course-logic.js (테스트 있음), 여기서는 그리기만 한다.
 
 import { h, button, seconds } from '../ui/components.js';
-import { pageHead, headButton } from '../ui/page.js';
+import { headButton } from '../ui/page.js';
+import { fitPages } from '../ui/fit-pages.js';
 import { summarize, downloadCSV } from '../core/log.js';
 import { CATALOG, CHALLENGES, findProgramInfo } from './catalog.js';
 import { groupByDay, filterDaysByUser, reactionTrend, challengeText, GUEST, WHO, TIME_ZONE } from './course-logic.js';
@@ -116,18 +117,21 @@ function whoOf(summary, names) {
   return names.get(summary.userId) ?? '등록이 지워진 분';
 }
 
-/** 코스 한 번: 접힌 줄(시각·하신 분·마침 여부·한 활동 수) → 펼치면 활동별 기록 */
-function courseBlock(summary, open, names = new Map()) {
+/**
+ * 코스 한 번: 제목 줄(날짜·시각·하신 분·마침 여부·한 활동 수) + 활동별 기록.
+ * 7인치에서 스크롤 없이 쪽으로 넘기므로 접지 않고 한 덩어리로 둔다 (2026-12-03, 예전에는 접고 펴는 칸)
+ */
+function courseBlock(summary, date, names = new Map()) {
   const who = whoOf(summary, names);
   const played = summary.activities.filter((a) => a.status === 'played').length;
   const end = summary.finished ? '끝까지 함' : '중간에 마침';
   return h(
-    'details',
-    { class: 'result-course', open },
+    'section',
+    { class: 'result-course' },
     h(
-      'summary',
-      {},
-      h('span', { class: 'result-course-title' }, `코스 · ${timeText(summary.startedAt)} 시작${who ? ` · ${who}` : ''}`),
+      'p',
+      { class: 'result-course-head' },
+      h('span', { class: 'result-course-title' }, `${dateText(date)} · 코스 · ${timeText(summary.startedAt)} 시작${who ? ` · ${who}` : ''}`),
       h('span', { class: 'result-course-meta' }, `활동 ${summary.activities.length}개 중 ${played}개 함 · ${end}`),
     ),
     table(
@@ -147,11 +151,14 @@ function courseBlock(summary, open, names = new Map()) {
   );
 }
 
-function singlesBlock(records) {
+/** 코스 밖에서 한 활동: 한 덩어리에 이만큼씩 (쪽 하나가 화면보다 길어지지 않게) */
+const SINGLES_PER_BLOCK = 4;
+
+function singlesBlock(records, date) {
   return h(
-    'div',
-    { class: 'result-singles' },
-    h('h4', {}, '코스 밖에서 한 활동'),
+    'section',
+    { class: 'result-course' },
+    h('p', { class: 'result-course-head' }, h('span', { class: 'result-course-title' }, `${dateText(date)} · 코스 밖에서 한 활동`)),
     table(
       ['시각', '활동', '기록', '평균 반응 시간'],
       records.map((r) =>
@@ -168,6 +175,13 @@ function singlesBlock(records) {
   );
 }
 
+/** 목록을 size 개씩 묶기 */
+function chunk(list, size) {
+  const out = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
+}
+
 /**
  * 사용자 고르기 (#82): 모든 분 / 등록된 분 호칭 / 손님. 등록된 분이 없으면 그리지 않는다.
  * 같은 "활동 기록"을 사람별로 나눠 보는 것뿐이다. 사람끼리 비교하는 표·순위는 만들지 않는다
@@ -178,31 +192,24 @@ function userRow(users, filter, onFilter) {
   const now = filter.user ?? null;
   return h(
     'div',
-    { class: 'row', role: 'group', 'aria-label': '하신 분 고르기' },
+    { class: 'row results-filters', role: 'group', 'aria-label': '하신 분 고르기' },
     button('모든 분', () => pick(null), { variant: 'choice', pressed: now === null }),
     users.map((u) => button(u.displayName, () => pick(u.userId), { variant: 'choice', pressed: now === u.userId })),
     button('손님', () => pick(GUEST), { variant: 'choice', pressed: now === GUEST }),
   );
 }
 
+/** 날짜별 기록: 코스 한 번(또는 코스 밖 활동 몇 줄)이 한 칸. 화면을 넘치면 쪽으로 넘긴다 (최근 것이 앞) */
 function daysView(records, courses, users, filter, onFilter) {
   const names = new Map(users.map((u) => [u.userId, u.displayName]));
   const days = filterDaysByUser(groupByDay(records, courses), filter.user ?? null);
-  const head = userRow(users, filter, onFilter);
-  if (days.length === 0) return [head, empty()];
-  return [
-    head,
-    ...days.map((day, i) =>
-      h(
-        'section',
-        { class: 'result-day' },
-        h('h3', {}, dateText(day.date)),
-        // 가장 최근 코스 하나만 펼쳐 둔다 (7인치 화면에서 한눈에)
-        day.courses.map((c, j) => courseBlock(c, i === 0 && j === 0, names)),
-        day.singles.length > 0 ? singlesBlock(day.singles) : null,
-      ),
-    ),
-  ];
+  const bar = userRow(users, filter, onFilter);
+  if (days.length === 0) return { bar, items: [empty()] };
+  const items = days.flatMap((day) => [
+    ...day.courses.map((c) => courseBlock(c, day.date, names)),
+    ...chunk(day.singles, SINGLES_PER_BLOCK).map((list) => singlesBlock(list, day.date)),
+  ]);
+  return { bar, items };
 }
 
 // ---- 활동별 모아 보기 ----
@@ -224,15 +231,15 @@ function programRows(list, summary) {
 }
 
 function programsView(records) {
-  if (records.length === 0) return [empty()];
+  if (records.length === 0) return { items: [empty()] };
   const summary = summarize(records);
   const challenges = playedChallenges(records);
-  return [
+  const items = [
     table(['활동', '한 횟수', '완료 수 / 전체', '건너뛴 문제', '평균 반응 시간'], programRows(CATALOG, summary)),
     challenges.length > 0
       ? h(
           'section',
-          { class: 'result-trend', style: { 'margin-top': '20px' } },
+          { class: 'result-trend' },
           h('h3', {}, '도전 활동'),
           h(
             'p',
@@ -243,6 +250,7 @@ function programsView(records) {
         )
       : null,
   ];
+  return { items: items.filter(Boolean) };
 }
 
 // ---- 반응 시간 변화 ----
@@ -250,29 +258,37 @@ function programsView(records) {
 /** 막대 눈금: 0 ~ 이 값(ms). 더 긴 기록이 있으면 그 값까지 (활동끼리 같은 눈금) */
 const TREND_SCALE_MS = 5000;
 
-/** 활동 하나의 날짜별 평균 반응 시간. 막대는 길이만 보여 주고, 값은 글자로 함께 쓴다 */
+/** 반응 시간 한 덩어리에 날짜 이만큼씩 (쪽 하나가 화면보다 길어지지 않게) */
+const TREND_DAYS_PER_BLOCK = 4;
+
+/**
+ * 활동 하나의 날짜별 평균 반응 시간. 막대는 길이만 보여 주고, 값은 글자로 함께 쓴다.
+ * 날짜가 많으면 "(이어서)" 덩어리로 나눈다 (쪽으로 넘길 수 있게)
+ */
 function trendBlock(program, trend, max) {
-  return h(
-    'section',
-    { class: 'result-trend' },
-    h('h3', {}, programName(program)),
-    table(
-      ['날짜', '평균 반응 시간', '', '한 횟수'],
-      trend.map((d) =>
-        h(
-          'tr',
-          {},
-          h('td', {}, dateText(d.date)),
-          h('td', {}, seconds(d.avgReactionMs)),
+  return chunk(trend, TREND_DAYS_PER_BLOCK).map((part, i) =>
+    h(
+      'section',
+      { class: 'result-trend' },
+      h('h3', {}, i === 0 ? programName(program) : `${programName(program)} (이어서)`),
+      table(
+        ['날짜', '평균 반응 시간', '', '한 횟수'],
+        part.map((d) =>
           h(
-            'td',
-            { class: 'trend-cell', 'aria-hidden': 'true' },
-            h('span', { class: 'trend-bar', style: { width: `${Math.max(4, Math.round((d.avgReactionMs / max) * 100))}%` } }),
+            'tr',
+            {},
+            h('td', {}, dateText(d.date)),
+            h('td', {}, seconds(d.avgReactionMs)),
+            h(
+              'td',
+              { class: 'trend-cell', 'aria-hidden': 'true' },
+              h('span', { class: 'trend-bar', style: { width: `${Math.max(4, Math.round((d.avgReactionMs / max) * 100))}%` } }),
+            ),
+            h('td', {}, `${d.rounds}회`),
           ),
-          h('td', {}, `${d.rounds}회`),
         ),
+        { class: 'trend-table' },
       ),
-      { class: 'trend-table' },
     ),
   );
 }
@@ -281,14 +297,14 @@ function trendBlock(program, trend, max) {
 function trendBlocks(list, records) {
   const trends = list.map((p) => [p.id, reactionTrend(records, p.id)]).filter(([, trend]) => trend.length > 0);
   const max = Math.max(TREND_SCALE_MS, ...trends.flatMap(([, trend]) => trend.map((d) => d.avgReactionMs)));
-  return trends.map(([id, trend]) => trendBlock(id, trend, max));
+  return trends.flatMap(([id, trend]) => trendBlock(id, trend, max));
 }
 
 function reactionView(records) {
   const blocks = trendBlocks(CATALOG, records);
   const challengeBlocks = trendBlocks(CHALLENGES, records);
-  if (blocks.length === 0 && challengeBlocks.length === 0) return [h('p', {}, '아직 반응 시간 기록이 없어요.')];
-  return [
+  if (blocks.length === 0 && challengeBlocks.length === 0) return { items: [h('p', {}, '아직 반응 시간 기록이 없어요.')] };
+  const items = [
     h('p', { class: 'result-note' }, '화면에 문제가 나온 뒤 답할 때까지 걸린 시간의 평균이에요. 반응 시간을 재지 않는 활동(손운동)은 없고, 가위바위보는 "보!"에 맞춰 내는 동시에 가위바위보를 빼고 보여 줘요.'),
     ...blocks,
     challengeBlocks.length > 0
@@ -300,6 +316,7 @@ function reactionView(records) {
       : null,
     ...challengeBlocks,
   ];
+  return { items: items.filter(Boolean) };
 }
 
 // ---- 회차별 기록 ----
@@ -307,9 +324,9 @@ function reactionView(records) {
 function roundsView(all, filter, onFilter) {
   const records = filter.program ? all.filter((r) => r.program === filter.program) : all;
   const rows = [...records].reverse(); // 최근 것이 위
-  const filterRow = h(
+  const bar = h(
     'div',
-    { class: 'row', role: 'group', 'aria-label': '활동 고르기' },
+    { class: 'row results-filters', role: 'group', 'aria-label': '활동 고르기' },
     button('전체', () => onFilter({ ...filter, program: null }), { variant: 'choice', pressed: !filter.program }),
     [...CATALOG, ...playedChallenges(all, filter.program)].map((p) =>
       button(p.name, () => onFilter({ ...filter, program: p.id }), {
@@ -319,35 +336,36 @@ function roundsView(all, filter, onFilter) {
     ),
   );
   const csvName = `aihand-${filter.program ?? 'all'}-${new Date().toISOString().slice(0, 10)}.csv`;
-  return [
-    filterRow,
-    rows.length === 0
-      ? empty()
-      : table(
-          ['회차', '날짜', '활동', '완료 수 / 전체', '건너뜀', '평균 반응 시간', '자세히'],
-          rows.map((r, i) =>
-            h(
-              'tr',
-              {},
-              h('td', {}, rows.length - i),
-              h('td', {}, shortTime(r.startedAt)),
-              h('td', {}, programName(r.program)),
-              h('td', {}, `${r.done} / ${r.total}`),
-              h('td', {}, r.skipped ?? 0),
-              h('td', {}, seconds(r.avgReactionMs)),
-              h('td', {}, detailText(r)),
-            ),
-          ),
-        ),
-    h(
-      'div',
-      { class: 'row' },
-      button('CSV 파일로 내보내기', () => downloadCSV(records, csvName), {
-        variant: 'secondary',
-        disabled: records.length === 0,
-      }),
+  // 쪽 넘기기는 CSV 버튼 줄 오른쪽 (활동 고르기 줄이 길어서)
+  const nav = h('div', { class: 'results-nav' });
+  const csv = h(
+    'div',
+    { class: 'results-bar' },
+    button('CSV 파일로 내보내기', () => downloadCSV(records, csvName), {
+      variant: 'secondary',
+      disabled: records.length === 0,
+    }),
+    nav,
+  );
+  if (rows.length === 0) return { bar, items: [empty()], after: csv, nav };
+  const list = table(
+    ['회차', '날짜', '활동', '완료 수 / 전체', '건너뜀', '평균 반응 시간', '자세히'],
+    rows.map((r, i) =>
+      h(
+        'tr',
+        {},
+        h('td', {}, rows.length - i),
+        h('td', {}, shortTime(r.startedAt)),
+        h('td', {}, programName(r.program)),
+        h('td', {}, `${r.done} / ${r.total}`),
+        h('td', {}, r.skipped ?? 0),
+        h('td', {}, seconds(r.avgReactionMs)),
+        h('td', {}, detailText(r)),
+      ),
     ),
-  ];
+  );
+  // 표의 줄 하나하나를 쪽으로 나눈다 (머리 줄은 늘 보인다)
+  return { bar, list, items: [...list.querySelectorAll('tbody > tr')], after: csv, nav };
 }
 
 /**
@@ -360,6 +378,9 @@ function roundsView(all, filter, onFilter) {
  *                       program 만 주면(활동 화면의 "기록 보기") 회차별 기록을 그 활동으로 연다
  * @param opts.onFilter  (filter) => 다시 그리기
  * @param opts.onHome
+ *
+ * 7인치 화면(1280×720)에서 스크롤이 생기지 않게 (2026-12-03): 머리는 한 줄(제목·보는 방법·홈으로),
+ * 목록이 화면을 넘치면 들어가는 만큼만 보이고 고르기 줄 오른쪽 [‹ 이전] [다음 ›]으로 넘긴다 (ui/fit-pages.js)
  */
 export function renderResults(container, { log, courses = [], users = [], filter = {}, onFilter, onHome }) {
   container.innerHTML = '';
@@ -367,9 +388,7 @@ export function renderResults(container, { log, courses = [], users = [], filter
   const view = VIEWS.some((v) => v.id === filter.view) ? filter.view : filter.program ? 'rounds' : 'days';
   const current = { ...filter, view };
 
-  // 홈 밖 화면 공통 머리 (ui/page.js). 보는 방법은 설정의 선택 버튼과 같은 모양
-  const bar = pageHead('이 기계에 남은 활동을 모아 봐요', '활동 기록', headButton('← 홈으로', onHome));
-
+  // 보는 방법은 설정의 선택 버튼과 같은 모양
   const tabs = h(
     'div',
     { class: 'page-tabs', role: 'group', 'aria-label': '보는 방법' },
@@ -381,6 +400,7 @@ export function renderResults(container, { log, courses = [], users = [], filter
       ),
     ),
   );
+  const head = h('div', { class: 'page-head page-head-row' }, h('h1', {}, '활동 기록'), tabs, headButton('← 홈으로', onHome));
 
   let body;
   if (view === 'programs') body = programsView(all);
@@ -388,13 +408,21 @@ export function renderResults(container, { log, courses = [], users = [], filter
   else if (view === 'rounds') body = roundsView(all, current, onFilter);
   else body = daysView(all, courses, users, current, onFilter);
 
+  // 쪽 넘기기: 고르기 줄 오른쪽 (회차별 기록은 CSV 줄 오른쪽)
+  const nav = body.nav ?? h('div', { class: 'results-nav' });
   container.append(
     h(
       'div',
       { class: 'page' },
-      bar,
-      tabs,
-      h('section', { class: 'page-card results', 'aria-label': VIEWS.find((v) => v.id === view).label }, body),
+      head,
+      h(
+        'section',
+        { class: 'page-card results', 'aria-label': VIEWS.find((v) => v.id === view).label },
+        h('div', { class: 'results-bar' }, body.bar ?? null, body.nav ? null : nav),
+        body.list ?? h('div', { class: 'results-list' }, body.items),
+        body.after ?? null,
+      ),
     ),
   );
+  fitPages(body.items, nav);
 }

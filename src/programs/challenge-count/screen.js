@@ -62,7 +62,7 @@ export function createScreen(container, hand = null) {
       'div',
       {
         class: 'act-card',
-        style: { display: 'grid', 'grid-template-columns': `repeat(${cols}, minmax(0, 1fr))`, gap: '6px', padding: '14px' },
+        style: { display: 'grid', 'grid-template-columns': `repeat(${cols}, minmax(0, 1fr))`, gap: '6px', padding: '10px' },
         'aria-label': `1부터 ${end}까지`,
       },
       Array.from({ length: end }, (_, i) => {
@@ -77,7 +77,7 @@ export function createScreen(container, hand = null) {
               'flex-direction': 'column',
               'align-items': 'center',
               'justify-content': 'center',
-              'min-height': '64px',
+              'min-height': '56px',
               'border-radius': '14px',
               background: who === 'me' ? 'var(--step-bg)' : who === 'robot' ? 'var(--c-text)' : 'transparent',
               color: who === 'robot' ? 'var(--c-surface)' : 'var(--c-text)',
@@ -167,7 +167,7 @@ export function createScreen(container, hand = null) {
                 type: 'button',
                 class: 'act-answer',
                 'aria-label': ok ? `${n}개 세기: ${nums.join(', ')}` : `${n}개는 끝 숫자를 넘어요`,
-                style: { 'flex-direction': 'column', gap: '2px', 'min-height': '96px' },
+                style: { 'flex-direction': 'column', gap: '2px', 'min-height': '76px' },
                 disabled: ok ? null : true,
                 onClick: () => onPick(n),
               },
@@ -177,7 +177,7 @@ export function createScreen(container, hand = null) {
           }),
           h(
             'button',
-            { type: 'button', class: 'act-answer', style: { 'font-size': '20px', 'min-height': '96px', padding: '12px' }, onClick: onStop },
+            { type: 'button', class: 'act-answer', style: { 'font-size': '20px', 'min-height': '76px', padding: '12px' }, onClick: onStop },
             '그만하기',
           ),
         ),
