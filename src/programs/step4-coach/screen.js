@@ -106,6 +106,15 @@ export function createScreen(container, poses, hand = null) {
   }
 
   /**
+   * 지금 웹캠 영상이 나오는지. 동작 화면의 캠 칸(ui/cam-box.js)은 웹캠이 꺼져 있으면 영상(video)을 숨기므로 그것을 본다.
+   * 캠 칸이 없으면(ctx.hand.preview 없음) 알 수 없으니 꺼진 것으로 본다
+   */
+  function camIsOn() {
+    const video = cam?.el.querySelector('video');
+    return Boolean(video && !video.hidden);
+  }
+
+  /**
    * 글상자(.msg)와 카드 밖 안내 줄의 글 시작 위치를 흰 카드 안 글 시작 위치에 맞춘다 (2026-12-03 B).
    * 카드 안쪽 여백은 화면 높이에 따라 32px/28px 로 바뀌므로(styles.css) 숫자를 박지 않고 빈 카드를 잠깐 넣어 잰다.
    * 글상자는 상자 테두리는 그대로 두고 안쪽 여백만 바꾼다.
@@ -300,10 +309,12 @@ export function createScreen(container, poses, hand = null) {
     /** 동작 사이 쉬는 시간: 어떻게 마쳤는지 + 다음 동작 안내. next 가 없으면 마지막 동작 */
     rest(method, next) {
       // 따라 했으면 칭찬 하나를 무작위로 ("좋아요!" / "최고예요!" / "잘하셨어요!"). 손 인식·버튼 구분은 화면에 쓰지 않는다 (기록에만).
-      // 버튼으로 넘어갔으면 줄을 바꿔 "다음에는 손을 카메라에 잘 보여 주세요."를 덧붙인다 (2026-12-03 B)
+      // 버튼으로 넘어갔으면 줄을 바꿔 "다음에는 손을 카메라에 잘 보여 주세요."를 덧붙인다 (2026-12-03 B).
+      // 웹캠이 꺼져 있으면 버튼으로만 할 수 있어서 이 안내가 맞지 않으므로 칭찬만 보여 준다.
+      // set() 이 캠 칸을 닫기 전에 웹캠 상태를 먼저 본다
       const praise = pickPraise();
       const msg = method === 'skipped' ? message(REST_SKIPPED_TEXT, 'info') : message(praise, 'good');
-      if (method === 'manual') msg.append(h('br'), MANUAL_HINT_TEXT);
+      if (method === 'manual' && camIsOn()) msg.append(h('br'), MANUAL_HINT_TEXT);
       msg.style.textAlign = 'center';
       set(
         msg,
