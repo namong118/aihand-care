@@ -48,6 +48,34 @@ const CHOOSER_GO_STYLE = {
   'white-space': 'nowrap',
 };
 
+/**
+ * 공통 그림(src/ui/icons.js)에 없는 손모양 그림 (2026-12-03 B).
+ * 공통 그림은 주먹·손바닥·브이만 있고, 없는 이름은 손바닥으로 그려져서
+ * "검지를 펴 보세요"에 손바닥 그림이 나왔다. 공통 그림과 같은 선 모양(24칸, 선 굵기는 공통 그림을 따름)으로 그렸다.
+ * 공통 파일은 A 담당이라 STEP 4 안에만 둔다. 공통 파일에 넣게 되면 이 표를 옮기고 지운다
+ */
+const EXTRA_HAND_PATHS = {
+  // 검지 하나: 브이에서 손가락 하나만
+  INDEX:
+    '<path d="M9 12V4.5a1.5 1.5 0 0 1 3 0V12"/><path d="M9 12l-1.5-1a1.5 1.5 0 0 0-2 2.2L8 17a5 5 0 0 0 4 2h1a5 5 0 0 0 5-5v-2a1.5 1.5 0 0 0-3 0a1.5 1.5 0 0 0-3 0"/>',
+  // 손가락 셋: 브이에 약지 하나 더
+  THREE:
+    '<path d="M9 12V4.5a1.5 1.5 0 0 1 3 0V12"/><path d="M12 12V4a1.5 1.5 0 0 1 3 0V12"/><path d="M15 12V5.5a1.5 1.5 0 0 1 3 0V12"/><path d="M9 12l-1.5-1a1.5 1.5 0 0 0-2 2.2L8 17a5 5 0 0 0 4 2h1a5 5 0 0 0 5-5v-2"/>',
+  // 손가락 넷: 손바닥에서 엄지를 접음
+  FOUR:
+    '<path d="M7 11V6.5a1.5 1.5 0 0 1 3 0V11"/><path d="M10 10V4.5a1.5 1.5 0 0 1 3 0V10"/><path d="M13 10V5.5a1.5 1.5 0 0 1 3 0V12"/><path d="M16 12V8.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-1a5 6 0 0 1-5-6V11"/><path d="M7 15.5c1.8 0 3.2-.7 4-2"/>',
+  // 엄지 척: 주먹 위로 엄지
+  THUMB: '<path d="M7 11V5.5a1.5 1.5 0 0 1 3 0V10"/><rect x="7" y="10" width="12" height="10" rx="4"/><path d="M12 10v3M15 10v3"/>',
+};
+
+/** 손모양 그림. 공통 그림이 있으면 그것을 쓰고, 없는 손모양은 위 표에서 그린다 (공통 그림의 svg 틀을 그대로 쓴다) */
+function poseIcon(name, size) {
+  const icon = handIcon(name, size);
+  const paths = EXTRA_HAND_PATHS[name];
+  if (paths) icon.querySelector('svg').innerHTML = paths;
+  return icon;
+}
+
 /** 한 번만 눌리는 버튼. 누르면 바로 잠가서 두 번 눌러도 회차가 두 개 시작되지 않게 한다 */
 function onceButton(label, onClick, opts) {
   const btn = button(
@@ -233,7 +261,7 @@ export function createScreen(container, poses, hand = null) {
             h(
               'div',
               { class: 'act-card act-card-row', style: { flex: '1' } },
-              h('span', { class: 'act-art act-art-lg' }, handIcon(step.pose, 58)),
+              h('span', { class: 'act-art act-art-lg' }, poseIcon(step.pose, 58)),
               h(
                 'div',
                 { style: { display: 'flex', 'flex-direction': 'column', gap: '6px', flex: '1 1 300px', 'min-width': '0' } },
@@ -333,7 +361,7 @@ export function createScreen(container, poses, hand = null) {
                     'word-break': 'keep-all',
                   },
                 },
-                h('span', { class: 'act-art', style: r.done ? null : { opacity: '0.45' } }, handIcon(r.pose, 40)),
+                h('span', { class: 'act-art', style: r.done ? null : { opacity: '0.45' } }, poseIcon(r.pose, 40)),
                 h('span', { style: { 'font-size': '22px', 'line-height': '1.3', color: 'var(--c-text-sub)' } }, r.name),
                 h(
                   'strong',
