@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { voiceLines as step4VoiceLines, stepLine, OLD_HAND_TEXT, REST_DONE_TEXT, REST_SKIPPED_VOICE, FINISH_TEXT, finishRows, POSE_SHORT, progressTexts } from './logic.js';
+import { voiceLines as step4VoiceLines, stepLine, OLD_HAND_TEXT, PRAISE_TEXTS, makePraisePicker, REST_SKIPPED_VOICE, FINISH_TEXT, finishRows, POSE_SHORT, progressTexts } from './logic.js';
 import {
   expandRoutine,
   holdMsOf,
@@ -243,7 +243,7 @@ describe('음성 문구 (#61)', () => {
   it('루틴의 동작 문구와 공통 안내가 voiceLines 에 들어 있다. 숫자 세기는 넣지 않는다', () => {
     const routines = [{ id: 'r', title: 't', description: 'd', steps: [{ pose: 'ROCK', say: '주먹을 쥐어 보세요' }, { pose: 'ROCK' }] }];
     const lines = step4VoiceLines(routines, poses);
-    expect(lines).toEqual(expect.arrayContaining(['주먹을 쥐어 보세요', '주먹(바위)', OLD_HAND_TEXT, REST_DONE_TEXT, REST_SKIPPED_VOICE, FINISH_TEXT]));
+    expect(lines).toEqual(expect.arrayContaining(['주먹을 쥐어 보세요', '주먹(바위)', OLD_HAND_TEXT, ...PRAISE_TEXTS, REST_SKIPPED_VOICE, FINISH_TEXT]));
     expect(lines).not.toContain('하나');
   });
 });
@@ -278,5 +278,27 @@ describe('progressTexts (동작 화면 진행 표시)', () => {
 
   it('반복이 1번이면 반복 표시 없음', () => {
     expect(progressTexts({ index: 1, count: 5, round: 1, rounds: 1 })).toEqual({ step: '5동작 중 1번째', round: null });
+  });
+});
+
+describe('makePraisePicker (쉬는 시간 칭찬을 섞어 차례로)', () => {
+  it('칭찬은 "좋아요!"·"최고예요!"·"잘하셨어요!" 세 가지', () => {
+    expect(PRAISE_TEXTS).toEqual(['좋아요!', '최고예요!', '잘하셨어요!']);
+  });
+
+  it('3번마다 세 칭찬이 한 번씩 나오고, 같은 칭찬이 연달아 나오지 않는다', () => {
+    for (let run = 0; run < 200; run++) {
+      const next = makePraisePicker();
+      const got = Array.from({ length: 12 }, () => next());
+      for (let k = 0; k < got.length; k += 3) expect([...got.slice(k, k + 3)].sort()).toEqual([...PRAISE_TEXTS].sort());
+      for (let k = 1; k < got.length; k++) expect(got[k]).not.toBe(got[k - 1]);
+    }
+  });
+
+  it('다시 섞을 때 첫 칭찬이 바로 앞과 같으면 자리를 바꾼다', () => {
+    // random 이 늘 0 이면 섞은 순서가 매번 같다 → 바꾸지 않으면 3번째와 4번째가 같아진다
+    const next = makePraisePicker(() => 0);
+    const got = Array.from({ length: 6 }, () => next());
+    expect(got[3]).not.toBe(got[2]);
   });
 });

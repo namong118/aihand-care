@@ -5,13 +5,15 @@ import { h, button, message } from '../../ui/components.js';
 import { handIcon } from '../../ui/icons.js';
 import { speak } from '../../ui/voice.js';
 import { camBox, withCam } from '../../ui/cam-box.js';
-import { stepLine, progressTexts, OLD_HAND_TEXT, REST_DONE_TEXT, REST_SKIPPED_TEXT, REST_SKIPPED_VOICE, FINISH_TEXT } from './logic.js';
-
-const METHOD_TEXT = {
-  detected: '손 인식으로 확인',
-  manual: '"따라 했어요" 버튼',
-  skipped: '건너뜀',
-};
+// 칭찬 그림 (2026-12-03 B가 준비). Vite 가 앱에 함께 묶으므로 인터넷 없이도 나온다
+import praiseGood from './images/praise-good.png';
+import praiseWellDone from './images/praise-well-done.png';
+import praiseBest from './images/praise-best.png';
+import routineBasicGrip from './images/routine-basic-grip.png';
+import routineFingerCount from './images/routine-finger-count.png';
+import routineHappyMeeting from './images/routine-happy-meeting.png';
+import routineDayClosing from './images/routine-day-closing.png';
+import { stepLine, progressTexts, makePraisePicker, OLD_HAND_TEXT, MANUAL_HINT_TEXT, REST_SKIPPED_TEXT, REST_SKIPPED_VOICE, FINISH_TEXT } from './logic.js';
 
 /**
  * 루틴 카드 배치: 항상 2열 (루틴 4개면 2×2). 300px 보다 좁아지는 화면에서만 1열.
@@ -24,25 +26,39 @@ const CHOOSER_COLUMNS =
 
 /** 루틴 카드(버튼) 모양. 홈 코스 카드처럼 STEP 4 파스텔 면 (시안 v11). 테두리 없이 높이를 줄인다 */
 const CHOOSER_CARD_STYLE = {
-  'text-align': 'left',
+  'text-align': 'center',
   font: 'inherit',
   color: 'inherit',
   cursor: 'pointer',
   padding: '18px 24px',
   gap: '6px',
   'min-height': '64px',
+  'align-items': 'center', // 제목·그림·"고르기 ›" 모두 가운데 (2026-12-03 B)
   'justify-content': 'center', // 옆 카드 제목이 2줄이라 카드가 높아져도 내용은 세로 가운데
   border: '0',
   background: 'var(--step-bg)',
 };
 
-/** 카드 오른쪽 위 "고르기 ›" 표시 (시작하기 버튼과 같은 색) */
+/**
+ * 루틴 그림 (2026-12-03 B가 준비, images/routine-<루틴 id>.png). 그림이 없는 루틴은 그림 없이 제목만.
+ * 제목 왼쪽에 아이콘처럼 둔다. 높이(CHOOSER_ART_PX)는 제목 두 줄 높이쯤
+ */
+const ROUTINE_ART = {
+  'basic-grip': routineBasicGrip,
+  'finger-count': routineFingerCount,
+  'happy-meeting': routineHappyMeeting,
+  'day-closing': routineDayClosing,
+};
+const CHOOSER_ART_PX = 56;
+
+/** 카드 아래쪽 "고르기 ›" 표시 (시작하기 버튼과 같은 색) */
 const CHOOSER_GO_STYLE = {
   flex: 'none',
   background: 'var(--step-btn)',
   color: '#FFFFFF',
   'font-size': '24px', // 고령자 UX 기본값: 글씨 24px 이상 (#101)
   'font-weight': '600',
+  'line-height': '1.3', // 글꼴에 따라 높이가 달라지지 않게 (라즈베리파이 Noto Sans CJK)
   padding: '6px 16px',
   'border-radius': 'var(--r-start)',
   'white-space': 'nowrap',
@@ -76,6 +92,9 @@ function poseIcon(name, size) {
   return icon;
 }
 
+/** 칭찬 문구 → 그 아래 그림 (logic.js PRAISE_TEXTS 와 같은 문구) */
+const PRAISE_ICONS = { '좋아요!': praiseGood, '잘하셨어요!': praiseWellDone, '최고예요!': praiseBest };
+
 /** 한 번만 눌리는 버튼. 누르면 바로 잠가서 두 번 눌러도 회차가 두 개 시작되지 않게 한다 */
 function onceButton(label, onClick, opts) {
   const btn = button(
@@ -105,10 +124,20 @@ export function createScreen(container, poses, hand = null) {
   let oldNotice = null;
   let oldSpoken = false; // 이번 동작에서 미리 든 손 안내를 읽었는지 (동작마다 한 번만 읽는다)
   let cam = null; // 동작 화면의 내 손 캠 화면 (화면을 바꾸면 끊는다)
+  const nextPraise = makePraisePicker(); // 쉬는 시간 칭찬: 세 칭찬을 섞어 차례로 (같은 것 연달아 안 나옴)
 
   function closeCam() {
     cam?.close();
     cam = null;
+  }
+
+  /**
+   * 지금 웹캠 영상이 나오는지. 동작 화면의 캠 칸(ui/cam-box.js)은 웹캠이 꺼져 있으면 영상(video)을 숨기므로 그것을 본다.
+   * 캠 칸이 없으면(ctx.hand.preview 없음) 알 수 없으니 꺼진 것으로 본다
+   */
+  function camIsOn() {
+    const video = cam?.el.querySelector('video');
+    return Boolean(video && !video.hidden);
   }
 
   /**
@@ -169,17 +198,16 @@ export function createScreen(container, poses, hand = null) {
               onPick(routine);
             },
           },
-          // 한 줄: 왼쪽 제목, 오른쪽 "고르기 ›". 카드가 좁으면 제목만 줄을 바꾼다
+          // 윗줄: 루틴 그림(아이콘처럼 제목 왼쪽) + 제목, 아랫줄: "고르기 ›". 모두 가운데 (2026-12-03 B)
           h(
             'span',
-            { style: { display: 'flex', 'align-items': 'center', gap: '12px' } },
-            h(
-              'span',
-              { style: { flex: '1', 'min-width': '0', 'font-size': '28px', 'font-weight': '600', 'line-height': '1.3' } },
-              routine.title,
-            ),
-            h('span', { style: CHOOSER_GO_STYLE }, '고르기 ›'),
+            { style: { display: 'flex', 'align-items': 'center', 'justify-content': 'center', gap: '12px' } },
+            ROUTINE_ART[routine.id]
+              ? h('img', { src: ROUTINE_ART[routine.id], alt: '', style: { height: `${CHOOSER_ART_PX}px`, width: 'auto', flex: 'none' } })
+              : null,
+            h('span', { style: { 'font-size': '28px', 'font-weight': '600', 'line-height': '1.3' } }, routine.title),
           ),
+          h('span', { style: CHOOSER_GO_STYLE }, '고르기 ›'),
         );
       set(
         h('h2', { style: { margin: '0', 'font-size': '30px' } }, '어떤 손운동을 해 볼까요? 카드를 눌러 골라 주세요.'),
@@ -305,10 +333,16 @@ export function createScreen(container, poses, hand = null) {
 
     /** 동작 사이 쉬는 시간: 어떻게 마쳤는지 + 다음 동작 안내. next 가 없으면 마지막 동작 */
     rest(method, next) {
-      const msg =
-        method === 'skipped'
-          ? message(REST_SKIPPED_TEXT, 'info')
-          : message(`${REST_DONE_TEXT} (${METHOD_TEXT[method]})`, 'good');
+      // 따라 했으면 칭찬 하나 ("좋아요!" / "최고예요!" / "잘하셨어요!"를 섞어 차례로, makePraisePicker). 손 인식·버튼 구분은 화면에 쓰지 않는다 (기록에만).
+      // 버튼으로 넘어갔으면 줄을 바꿔 "다음에는 손을 카메라에 잘 보여 주세요."를 덧붙인다 (2026-12-03 B).
+      // 웹캠이 꺼져 있으면 버튼으로만 할 수 있어서 이 안내가 맞지 않으므로 칭찬만 보여 준다.
+      // set() 이 캠 칸을 닫기 전에 웹캠 상태를 먼저 본다
+      const praise = nextPraise();
+      const msg = method === 'skipped' ? message(REST_SKIPPED_TEXT, 'info') : message(praise, 'good');
+      // 칭찬 바로 아래에 문구에 맞는 그림. 글자로 이미 말하므로 그림은 화면 읽기에서 건너뛴다 (alt 비움)
+      const icon = method === 'skipped' ? null : PRAISE_ICONS[praise];
+      if (icon) msg.append(h('img', { src: icon, alt: '', style: { display: 'block', height: '120px', margin: '10px auto 6px' } }));
+      if (method === 'manual' && camIsOn()) msg.append(icon ? '' : h('br'), MANUAL_HINT_TEXT);
       msg.style.textAlign = 'center';
       set(
         msg,
@@ -317,7 +351,7 @@ export function createScreen(container, poses, hand = null) {
         card(h('p', { class: 'act-text', style: { 'text-align': 'center' } }, next ? '잠깐 쉬어요.' : '마지막 동작이었어요.')),
       );
       // 다음 동작 문구는 다음 동작 화면에서 읽으므로 여기서는 짧게만 읽는다 (쉬는 시간 2초)
-      speak(method === 'skipped' ? REST_SKIPPED_VOICE : REST_DONE_TEXT);
+      speak(method === 'skipped' ? REST_SKIPPED_VOICE : praise);
     },
 
     /**

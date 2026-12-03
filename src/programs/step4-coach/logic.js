@@ -196,17 +196,51 @@ export function stepLine(step, labelOf) {
 export const OLD_HAND_TEXT = '손을 잠깐 내렸다가 다시 해 주세요.';
 
 /** 동작 사이 쉬는 시간: 따라 했을 때 / 건너뛰었을 때 (화면 글자, 음성) */
-export const REST_DONE_TEXT = '좋아요!';
+/** 따라 했을 때 칭찬 (화면 글자와 음성). 쉬는 시간마다 하나를 무작위로 고른다 (2026-12-03 B) */
+export const PRAISE_TEXTS = ['좋아요!', '최고예요!', '잘하셨어요!'];
+/** "따라 했어요" 버튼으로 넘어갔을 때 칭찬 아래 줄에 덧붙이는 말 (화면만, 읽지 않음) */
+export const MANUAL_HINT_TEXT = '다음에는 손을 카메라에 잘 보여 주세요.';
 export const REST_SKIPPED_TEXT = '건너뛰었어요. 괜찮아요.';
 export const REST_SKIPPED_VOICE = '괜찮아요.';
 
 /** 루틴을 마쳤을 때 */
 export const FINISH_TEXT = '오늘 손운동을 함께 마쳤어요. 수고하셨어요!';
 
+/**
+ * 칭찬 고르는 함수를 만든다 (2026-12-03 B). 매번 무작위로 뽑으면 동작이 5~6개뿐인 회차에서
+ * 한 칭찬이 거의 안 나올 수 있어서(6동작에 좋아요 0~1번일 확률 약 35%), 세 칭찬을 섞어 차례로 보여 준다.
+ *   - 세 개를 다 쓰면 다시 섞는다 → 동작 3개마다 세 칭찬이 한 번씩 나온다
+ *   - 다시 섞을 때 첫 칭찬이 바로 앞 칭찬과 같으면 자리를 바꾼다 → 같은 칭찬이 연달아 나오지 않는다
+ * random 은 테스트에서 바꿔 넣을 수 있게 받는다 (0 이상 1 미만).
+ * 반환: 부를 때마다 칭찬 문구 하나를 돌려주는 함수
+ */
+export function makePraisePicker(random = Math.random, texts = PRAISE_TEXTS) {
+  let bag = [];
+  let last = null;
+  return function nextPraise() {
+    if (bag.length === 0) {
+      bag = shuffle(texts, random);
+      if (bag.length > 1 && bag[0] === last) [bag[0], bag[1]] = [bag[1], bag[0]];
+    }
+    last = bag.shift();
+    return last;
+  };
+}
+
+/** 배열을 섞은 새 배열 (피셔-예이츠). 원래 배열은 그대로 */
+function shuffle(list, random) {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.min(i, Math.floor(random() * (i + 1)));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
 /** STEP 4에서 음성으로 읽을 수 있는 문구 전부 (음성 파일 만들기용). routines: data/routines.json, poses: data/poses.json */
 export function voiceLines(routines, poses) {
   const labelOf = (name) => poses.find((p) => p.name === name)?.label ?? name;
-  const lines = [OLD_HAND_TEXT, REST_DONE_TEXT, REST_SKIPPED_VOICE, FINISH_TEXT];
+  const lines = [OLD_HAND_TEXT, ...PRAISE_TEXTS, REST_SKIPPED_VOICE, FINISH_TEXT];
   for (const routine of routines) for (const step of routine.steps) lines.push(stepLine(step, labelOf));
   return lines;
 }
