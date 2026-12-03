@@ -2,7 +2,7 @@ import { PLAY_LEVEL, followMs } from './logic.js';
 import { describe, it, expect } from 'vitest';
 import {
   EXCHANGES, ALL_PAIRS, levelSpec, defaultLevel, otherHand, makeInstructions, samePair, instructionText,
-  beatMs, hideMs, receiveHoldMs, receiveWaitMs, RECEIVE_POSES, isReceivePose, summarizeSession,
+  beatMs, hideMs, receiveHoldMs, receiveWaitMs, releaseDelayMs, RECEIVE_POSES, isReceivePose, summarizeSession,
 } from './logic.js';
 
 // 매번 다른 값을 주는 간단한 의사 난수 (seed 고정)
@@ -111,9 +111,14 @@ describe('makeInstructions', () => {
 
 describe('시간 값', () => {
   it('속도 느리게면 더 길다', () => {
-    for (const fn of [beatMs, hideMs, receiveHoldMs, receiveWaitMs]) {
+    for (const fn of [beatMs, hideMs, receiveHoldMs, receiveWaitMs, releaseDelayMs]) {
       expect(fn('SLOW')).toBeGreaterThan(fn('NORMAL'));
     }
+  });
+
+  it('[손을 받쳤어요] 뒤 1~2초 기다렸다가 놓는다', () => {
+    expect(releaseDelayMs('NORMAL')).toBeGreaterThanOrEqual(1000);
+    expect(releaseDelayMs('SLOW')).toBeLessThanOrEqual(2000);
   });
 
   it('받을 손을 기다리며 공을 쥐는 시간은 15초를 넘지 않는다 (서보 보호)', () => {

@@ -30,6 +30,7 @@ import {
   hideMs,
   receiveHoldMs,
   receiveWaitMs,
+  releaseDelayMs,
   followMs,
   isReceivePose,
   summarizeSession,
@@ -302,6 +303,20 @@ async function playSession(ctx, screen, s, level) {
         const c = await countdown(s, screen, speed);
         if (c === null || !s.alive) return;
         stopAfter = c === 'stop';
+      } else if (r === 'received') {
+        // 버튼을 누른 손이 받칠 손이라 바로 놓으면 손이 아직 로봇 손 아래에 없다 → 1~2초 뒤 놓는다 (2026-12-04 실물 테스트).
+        // 이때 그만하기를 눌러도 곧 펴므로 편 뒤 끝낸다
+        show(screen, s, {
+          ...base,
+          hidden: spec.hide,
+          active: 'receive',
+          prompt: '',
+          sub: '그대로 받쳐 주세요. 곧 공을 놓아요.',
+          buttons: [stopBtn],
+        });
+        const w = await waitInput(s, releaseDelayMs(speed));
+        if (w === null || !s.alive) return;
+        stopAfter = w === 'stop';
       }
 
       // 4) 손을 펴서 공을 내려놓는다

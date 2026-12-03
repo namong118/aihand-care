@@ -135,6 +135,15 @@ export function receiveWaitMs(speed) {
   return isSlow(speed) ? 15000 : 10000;
 }
 
+/**
+ * [손을 받쳤어요]를 누른 뒤 공을 놓기까지 기다리는 시간(ms).
+ * 버튼을 누른 손이 받칠 손이라서, 누르자마자 놓으면 손이 아직 로봇 손 아래에 없다 (2026-12-04 A 실물 테스트).
+ * 1~2초면 손을 옮길 수 있다
+ */
+export function releaseDelayMs(speed) {
+  return isSlow(speed) ? 2000 : 1500;
+}
+
 /** 받기 모양 이름인지 (화면에 "손이 보여요" 안내용) */
 export function isReceivePose(name) {
   return RECEIVE_POSES.includes(name);
