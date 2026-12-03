@@ -97,9 +97,9 @@ describe('pickAsks', () => {
 
 describe('levelSpec', () => {
   it('단계별 값, 느리게 ×1.5, 범위 밖이면 1단계', () => {
-    expect(levelSpec(1)).toEqual({ swaps: 4, moveMs: 1000, asks: 1 });
-    expect(levelSpec(2)).toEqual({ swaps: 6, moveMs: 800, asks: 2 });
-    expect(levelSpec(3)).toEqual({ swaps: 8, moveMs: 600, asks: 2 });
+    expect(levelSpec(1)).toEqual({ swaps: 2, moveMs: 1000, asks: 1 });
+    expect(levelSpec(2)).toEqual({ swaps: 4, moveMs: 800, asks: 2 });
+    expect(levelSpec(3)).toEqual({ swaps: 6, moveMs: 600, asks: 2 });
     expect(levelSpec(2, 'SLOW').moveMs).toBe(1200);
     expect(levelSpec(3, 'SLOW').moveMs).toBe(900);
     expect(levelSpec(0)).toEqual(levelSpec(1));
