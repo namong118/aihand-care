@@ -184,7 +184,8 @@ async function playQuestion(ctx, screen, s, count, index, total) {
     await robot(ctx.robot.react('retry'));
     if (!s.alive) return null;
     const next = waitClick(s, (onNext) =>
-      screen.reveal({ expected, given: answer.given, isLast: index === total }, onNext),
+      // 나의 시작 찾기면 버튼 글자를 "다음으로" (기록되면 대시보드가 다음 활동으로 넘긴다)
+      screen.reveal({ expected, given: answer.given, isLast: index === total, findStart: Boolean(ctx.settings.findStart) }, onNext),
     );
     if (!(await next)) return null;
   }

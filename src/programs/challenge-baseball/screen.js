@@ -5,8 +5,12 @@ import { h, button, message, firstOnly } from '../../ui/components.js';
 import { levelPicker } from '../../ui/level-picker.js';
 import { CARD_NUMBERS } from './logic.js';
 
-/** 끝 화면 버튼 두 개. 두 번 빨리 눌러도 처음 누른 것 하나만 받는다 (firstOnly) */
+/**
+ * 끝 화면 버튼 두 개. 두 번 빨리 눌러도 처음 누른 것 하나만 받는다 (firstOnly)
+ * onAgain 이 없으면(나의 시작 찾기 짧은 판) 버튼을 그리지 않는다. 대시보드가 기록을 받고 다음으로 넘긴다
+ */
 function endButtons(onAgain, onLevels) {
+  if (!onAgain) return [];
   const [again, levels] = firstOnly(onAgain, onLevels);
   return [button('한 판 더 하기', again), button('단계 바꾸기', levels, { variant: 'secondary' })];
 }

@@ -161,7 +161,7 @@ export function createScreen(container) {
     },
 
     /** 두 번째도 해내지 못했을 때: 순서를 함께 확인한다 */
-    reveal({ expected, given, isLast }, onNext) {
+    reveal({ expected, given, isLast, findStart = false }, onNext) {
       set(
         message(REVEAL_TEXT, 'info'),
         card(
@@ -170,7 +170,7 @@ export function createScreen(container) {
           h('p', { class: 'act-label' }, '보여 주신 순서'),
           h('p', { class: 'act-text', style: { 'font-size': '32px' } }, join(given)),
         ),
-        h('div', { class: 'row' }, button(isLast ? '끝내기' : '다음 문제', onNext)),
+        h('div', { class: 'row' }, button(findStart ? '다음으로' : isLast ? '끝내기' : '다음 문제', onNext)),
       );
       speak(REVEAL_TEXT);
     },
