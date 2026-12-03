@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { voiceLines as step4VoiceLines, stepLine, OLD_HAND_TEXT, PRAISE_TEXTS, pickPraise, REST_SKIPPED_VOICE, FINISH_TEXT, finishRows, POSE_SHORT, progressTexts } from './logic.js';
+import { voiceLines as step4VoiceLines, stepLine, OLD_HAND_TEXT, PRAISE_TEXTS, makePraisePicker, REST_SKIPPED_VOICE, FINISH_TEXT, finishRows, POSE_SHORT, progressTexts } from './logic.js';
 import {
   expandRoutine,
   holdMsOf,
@@ -281,11 +281,24 @@ describe('progressTexts (동작 화면 진행 표시)', () => {
   });
 });
 
-describe('pickPraise (따라 했을 때 칭찬)', () => {
-  it('"좋아요!"·"최고예요!"·"잘하셨어요!" 중 하나를 고른다', () => {
+describe('makePraisePicker (쉬는 시간 칭찬을 섞어 차례로)', () => {
+  it('칭찬은 "좋아요!"·"최고예요!"·"잘하셨어요!" 세 가지', () => {
     expect(PRAISE_TEXTS).toEqual(['좋아요!', '최고예요!', '잘하셨어요!']);
-    expect(pickPraise(() => 0)).toBe('좋아요!');
-    expect(pickPraise(() => 0.5)).toBe('최고예요!');
-    expect(pickPraise(() => 0.99)).toBe('잘하셨어요!');
+  });
+
+  it('3번마다 세 칭찬이 한 번씩 나오고, 같은 칭찬이 연달아 나오지 않는다', () => {
+    for (let run = 0; run < 200; run++) {
+      const next = makePraisePicker();
+      const got = Array.from({ length: 12 }, () => next());
+      for (let k = 0; k < got.length; k += 3) expect([...got.slice(k, k + 3)].sort()).toEqual([...PRAISE_TEXTS].sort());
+      for (let k = 1; k < got.length; k++) expect(got[k]).not.toBe(got[k - 1]);
+    }
+  });
+
+  it('다시 섞을 때 첫 칭찬이 바로 앞과 같으면 자리를 바꾼다', () => {
+    // random 이 늘 0 이면 섞은 순서가 매번 같다 → 바꾸지 않으면 3번째와 4번째가 같아진다
+    const next = makePraisePicker(() => 0);
+    const got = Array.from({ length: 6 }, () => next());
+    expect(got[3]).not.toBe(got[2]);
   });
 });

@@ -206,9 +206,35 @@ export const REST_SKIPPED_VOICE = '괜찮아요.';
 /** 루틴을 마쳤을 때 */
 export const FINISH_TEXT = '오늘 손운동을 함께 마쳤어요. 수고하셨어요!';
 
-/** 칭찬 하나 고르기. random 은 테스트에서 바꿔 넣을 수 있게 받는다 (0 이상 1 미만) */
-export function pickPraise(random = Math.random) {
-  return PRAISE_TEXTS[Math.min(PRAISE_TEXTS.length - 1, Math.floor(random() * PRAISE_TEXTS.length))];
+/**
+ * 칭찬 고르는 함수를 만든다 (2026-12-03 B). 매번 무작위로 뽑으면 동작이 5~6개뿐인 회차에서
+ * 한 칭찬이 거의 안 나올 수 있어서(6동작에 좋아요 0~1번일 확률 약 35%), 세 칭찬을 섞어 차례로 보여 준다.
+ *   - 세 개를 다 쓰면 다시 섞는다 → 동작 3개마다 세 칭찬이 한 번씩 나온다
+ *   - 다시 섞을 때 첫 칭찬이 바로 앞 칭찬과 같으면 자리를 바꾼다 → 같은 칭찬이 연달아 나오지 않는다
+ * random 은 테스트에서 바꿔 넣을 수 있게 받는다 (0 이상 1 미만).
+ * 반환: 부를 때마다 칭찬 문구 하나를 돌려주는 함수
+ */
+export function makePraisePicker(random = Math.random, texts = PRAISE_TEXTS) {
+  let bag = [];
+  let last = null;
+  return function nextPraise() {
+    if (bag.length === 0) {
+      bag = shuffle(texts, random);
+      if (bag.length > 1 && bag[0] === last) [bag[0], bag[1]] = [bag[1], bag[0]];
+    }
+    last = bag.shift();
+    return last;
+  };
+}
+
+/** 배열을 섞은 새 배열 (피셔-예이츠). 원래 배열은 그대로 */
+function shuffle(list, random) {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.min(i, Math.floor(random() * (i + 1)));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
 }
 
 /** STEP 4에서 음성으로 읽을 수 있는 문구 전부 (음성 파일 만들기용). routines: data/routines.json, poses: data/poses.json */

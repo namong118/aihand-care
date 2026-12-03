@@ -9,7 +9,7 @@ import { camBox, withCam } from '../../ui/cam-box.js';
 import praiseGood from './images/praise-good.png';
 import praiseWellDone from './images/praise-well-done.png';
 import praiseBest from './images/praise-best.png';
-import { stepLine, progressTexts, pickPraise, OLD_HAND_TEXT, MANUAL_HINT_TEXT, REST_SKIPPED_TEXT, REST_SKIPPED_VOICE, FINISH_TEXT } from './logic.js';
+import { stepLine, progressTexts, makePraisePicker, OLD_HAND_TEXT, MANUAL_HINT_TEXT, REST_SKIPPED_TEXT, REST_SKIPPED_VOICE, FINISH_TEXT } from './logic.js';
 
 /**
  * 루틴 카드 배치: 항상 2열 (루틴 4개면 2×2). 300px 보다 좁아지는 화면에서만 1열.
@@ -106,6 +106,7 @@ export function createScreen(container, poses, hand = null) {
   let oldNotice = null;
   let oldSpoken = false; // 이번 동작에서 미리 든 손 안내를 읽었는지 (동작마다 한 번만 읽는다)
   let cam = null; // 동작 화면의 내 손 캠 화면 (화면을 바꾸면 끊는다)
+  const nextPraise = makePraisePicker(); // 쉬는 시간 칭찬: 세 칭찬을 섞어 차례로 (같은 것 연달아 안 나옴)
 
   function closeCam() {
     cam?.close();
@@ -315,11 +316,11 @@ export function createScreen(container, poses, hand = null) {
 
     /** 동작 사이 쉬는 시간: 어떻게 마쳤는지 + 다음 동작 안내. next 가 없으면 마지막 동작 */
     rest(method, next) {
-      // 따라 했으면 칭찬 하나를 무작위로 ("좋아요!" / "최고예요!" / "잘하셨어요!"). 손 인식·버튼 구분은 화면에 쓰지 않는다 (기록에만).
+      // 따라 했으면 칭찬 하나 ("좋아요!" / "최고예요!" / "잘하셨어요!"를 섞어 차례로, makePraisePicker). 손 인식·버튼 구분은 화면에 쓰지 않는다 (기록에만).
       // 버튼으로 넘어갔으면 줄을 바꿔 "다음에는 손을 카메라에 잘 보여 주세요."를 덧붙인다 (2026-12-03 B).
       // 웹캠이 꺼져 있으면 버튼으로만 할 수 있어서 이 안내가 맞지 않으므로 칭찬만 보여 준다.
       // set() 이 캠 칸을 닫기 전에 웹캠 상태를 먼저 본다
-      const praise = pickPraise();
+      const praise = nextPraise();
       const msg = method === 'skipped' ? message(REST_SKIPPED_TEXT, 'info') : message(praise, 'good');
       // 칭찬 바로 아래에 문구에 맞는 그림. 글자로 이미 말하므로 그림은 화면 읽기에서 건너뛴다 (alt 비움)
       const icon = method === 'skipped' ? null : PRAISE_ICONS[praise];
