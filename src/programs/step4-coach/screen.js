@@ -363,9 +363,8 @@ export function createScreen(container, poses, hand = null) {
         fn();
       };
       area.append(
-        h(
-          'div',
-          { class: 'row' },
+        // 루틴 소개 화면처럼 가운데 (2026-12-03 B)
+        centerRow(
           onceButton('한 번 더 하기', first(onAgain)),
           onChoose ? onceButton('다른 손운동 고르기', first(onChoose), { variant: 'secondary' }) : null,
         ),
