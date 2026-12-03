@@ -57,13 +57,13 @@ export function createScreen(container, hand = null) {
     const video = h('video', { class: 'webcam-video', 'aria-hidden': 'true', hidden: true });
     const off = h(
       'p',
-      { class: 'act-text', style: { margin: '0', 'text-align': 'center', padding: '24px 0' } },
+      { class: 'act-text cam-off' },
       '카메라가 꺼져 있어요. 위쪽 “웹캠 켜기”를 누르면 내 손이 보여요.',
     );
     const seen = h('p', { class: 'act-label', 'aria-live': 'polite', hidden: true, style: { margin: '0', 'text-align': 'center', 'font-size': '24px' } }, '손이 안 보여요');
     const box = h(
       'div',
-      { class: 'act-card', style: { width: '240px', flex: 'none', gap: '8px', padding: '12px', 'justify-content': 'center' } },
+      { class: 'act-card cam-box' }, // 크기는 styles.css .cam-box (7인치에서는 조금 작게)
       video,
       off,
       seen,
@@ -89,9 +89,10 @@ export function createScreen(container, hand = null) {
   let robotArt = null; // 문제 화면의 "로봇이 낸 손" 그림 (어려움에서 숨길 때 바꾼다)
   let robotName = null; // 그 아래 손 이름
   let handNotice = null; // 문제 화면의 손 인식 안내. 이상이 있을 때만 보인다
+  let footText = null; // 문제 화면 아래 안내 줄. 손 인식 안내가 뜨면 그 자리에 바꿔 보여 준다
 
   function handNoticeBox() {
-    handNotice = h('p', { class: 'msg msg-retry', 'aria-live': 'polite', hidden: true }, '');
+    handNotice = h('p', { class: 'msg msg-retry act-foot-notice', 'aria-live': 'polite', hidden: true }, '');
     return handNotice;
   }
 
@@ -274,19 +275,14 @@ export function createScreen(container, hand = null) {
         withCam(
           h(
             'div',
-            { style: { display: 'flex', 'flex-direction': 'column', gap: '12px', flex: '1' } },
+            { class: 'act-card act-card-row', style: { flex: '1' } },
+            robotBox(robotHand),
             h(
               'div',
-              { class: 'act-card act-card-row', style: { flex: '1' } },
-              robotBox(robotHand),
-              h(
-                'div',
-                { style: { display: 'flex', 'flex-direction': 'column', gap: '6px', flex: '1 1 300px', 'min-width': '0' } },
-                h('span', { class: 'act-label' }, '이번 말'),
-                h('p', { class: 'act-question' }, `“${conditionText}”`),
-              ),
+              { style: { display: 'flex', 'flex-direction': 'column', gap: '6px', flex: '1 1 300px', 'min-width': '0' } },
+              h('span', { class: 'act-label' }, '이번 말'),
+              h('p', { class: 'act-question' }, `“${conditionText}”`),
             ),
-            handNoticeBox(),
           ),
         ),
         h(
@@ -304,7 +300,9 @@ export function createScreen(container, hand = null) {
         h(
           'div',
           { class: 'act-foot' },
-          h('p', { class: 'act-foot-text' }, `카메라 앞에 손을 ${holdSec}초 동안 보여 주세요. 버튼을 눌러도 돼요.`),
+          // 손 인식 안내는 이 안내 줄 자리에 뜬다 (7인치에서 안내가 뜰 때 화면이 길어져 스크롤이 생겨서, 2026-12-03 A)
+          (footText = h('p', { class: 'act-foot-text' }, `카메라 앞에 손을 ${holdSec}초 동안 보여 주세요. 버튼을 눌러도 돼요.`)),
+          handNoticeBox(),
           button('건너뛰기', onSkip, { variant: 'secondary' }),
         ),
       );
@@ -325,6 +323,7 @@ export function createScreen(container, hand = null) {
           }[fb.kind]
         : '';
       handNotice.hidden = !text;
+      if (footText) footText.hidden = Boolean(text);
       if (text && handNotice.textContent !== text) handNotice.textContent = text;
     },
 

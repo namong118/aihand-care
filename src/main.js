@@ -4,7 +4,7 @@ import './ui/styles.css';
 import { createContext, DEFAULT_SETTINGS } from './core/context.js';
 import { renderStatusbar } from './dashboard/statusbar.js';
 import { renderHome } from './dashboard/home.js';
-import { renderSettings } from './dashboard/settings.js';
+import { renderSettings, setSettingsTab } from './dashboard/settings.js';
 import { createDevPanel } from './dashboard/devpanel.js';
 import { renderResults } from './dashboard/results.js';
 import { CATALOG, CHALLENGES, findProgramInfo } from './dashboard/catalog.js';
@@ -225,7 +225,11 @@ function showHome() {
   renderHome(appEl, {
     settings,
     plan: coursePlan.map((s) => s.program),
-    openSettings: () => toggleSettings(true),
+    // 홈 난이도·속도 옆 [바꾸기]: 설정의 손님·진행 속도 칸으로 바로
+    openSettings: () => {
+      setSettingsTab('guest');
+      toggleSettings(true);
+    },
     startProgram: (id) => showProgram(id),
     startCourse: showLogin,
     hasProgram: (id) => Boolean(PROGRAMS[id]), // 도전 활동이 아직 없으면 홈에서 "준비 중"

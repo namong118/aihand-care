@@ -20,7 +20,7 @@ export function camBox(hand, { seenText = poseSeenText } = {}) {
   const video = h('video', { class: 'webcam-video', 'aria-hidden': 'true', hidden: true });
   const off = h(
     'p',
-    { class: 'act-text', style: { margin: '0', 'text-align': 'center', padding: '24px 0' } },
+    { class: 'act-text cam-off' },
     '카메라가 꺼져 있어요. 위쪽 “웹캠 켜기”를 누르면 내 손이 보여요.',
   );
   const seen = h(
@@ -30,7 +30,7 @@ export function camBox(hand, { seenText = poseSeenText } = {}) {
   );
   const el = h(
     'div',
-    { class: 'act-card', style: { width: '240px', flex: 'none', gap: '8px', padding: '12px', 'justify-content': 'center' } },
+    { class: 'act-card cam-box' }, // 크기는 styles.css .cam-box (7인치에서는 조금 작게)
     video,
     off,
     seen,

@@ -263,6 +263,10 @@ p  { margin: 0 0 12px; }
 .page-head-text { display: flex; flex-direction: column; gap: 6px; }
 .page-eyebrow { margin: 0; font-size: 19px; color: var(--c-text-muted); }
 .page-head h1 { margin: 0; font-size: 44px; line-height: 1.15; letter-spacing: -0.03em; }
+/* 머리 한 줄: 제목 + 보는 칸(탭) + 오른쪽 버튼 (활동 기록·설정, 7인치에서 아래 자리를 넓히려고 2026-12-03) */
+.page-head-row { align-items: center; justify-content: flex-start; }
+.page-head-row h1 { font-size: 38px; margin-right: 8px; }
+.page-head-row > .btn-outline { margin-left: auto; }
 .page-card {
   background: var(--c-surface);
   border-radius: var(--r-card);
@@ -384,6 +388,17 @@ ol.page-list li::before {
 .settings-person-head .btn-outline { margin-left: auto; }
 .settings-group { margin: 6px 0 0; font-size: 16px; font-weight: 700; color: var(--c-text-muted); }
 .settings-person .settings-label { min-width: 140px; }
+.settings-people { display: flex; flex-direction: column; gap: 10px; }
+.settings-people .settings-person { padding: 10px 22px; }
+.settings-person-actions { margin-left: auto; display: flex; gap: 12px; align-items: center; }
+.settings-person-head .settings-person-actions .btn-outline { margin-left: 0; }
+.settings-person-actions .btn { min-height: 52px; font-size: 20px; padding: 0 20px; }
+/* 한 분의 시작 단계 바꾸기: 왼쪽 기본 활동, 오른쪽 도전 활동 */
+.settings-edit-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 28px; }
+.settings-edit-col { display: flex; flex-direction: column; gap: 10px; }
+.settings-row.is-stacked { flex-direction: column; align-items: flex-start; gap: 6px; }
+.settings-row.is-stacked .settings-choices { gap: 8px; }
+.settings-row.is-stacked .choice { padding: 0 16px; }
 .settings-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--gap-cards); align-items: start; }
 @media (max-width: 900px) { .settings-grid { grid-template-columns: minmax(0, 1fr); } }
 .settings-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
@@ -744,6 +759,11 @@ input[type='text'] {
 .act-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
 .act-foot-text { flex: 1 1 320px; margin: 0; font-size: 19px; color: var(--c-text-sub); }
 .act-foot .btn { min-height: 64px; font-size: 22px; padding: 0 24px; }
+/* 가위바위보 손 인식 안내: 아래 안내 줄 자리에 뜬다 (step2-rps question) */
+.act-foot-notice { flex: 1 1 320px; padding: 10px 18px; font-size: 22px; }
+/* 내 손 캠 화면 칸 (ui/cam-box.js, step2-rps camBox) */
+.act-card.cam-box { width: 240px; flex: none; gap: 8px; padding: 12px; justify-content: center; }
+.cam-box .cam-off { margin: 0; text-align: center; padding: 24px 0; }
 .act-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .act-list li {
   display: flex;
@@ -823,23 +843,36 @@ th { background: var(--c-page); color: var(--c-text-sub); font-weight: 600; }
   background: var(--c-surface);
   margin-bottom: 12px;
 }
-.result-course > summary {
-  min-height: 64px;
+/* 코스 한 번 = 한 칸 (접지 않음, 7인치에서 쪽으로 넘긴다 2026-12-03) */
+.result-course-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 16px;
-  padding: 10px 16px;
-  cursor: pointer;
-  font-size: 24px;
+  margin: 0;
+  padding: 4px 0 8px;
+  font-size: 22px;
 }
-.result-course > summary::before { content: '▶'; font-size: 18px; }
-.result-course[open] > summary::before { content: '▼'; }
-.result-course > summary::-webkit-details-marker { display: none; }
-.result-course > summary { list-style: none; }
 .result-course-title { font-weight: 600; }
 .result-course-meta { color: var(--c-text-sub); }
-.result-course .table-wrap { margin: 0 16px 16px; }
+.results .course-table td, .results .course-table th { font-size: 22px; padding: 8px 14px; }
+.results-list { display: flex; flex-direction: column; gap: 16px; }
+.results-list > .result-course,
+.results-list > .result-trend,
+.results-list > .result-note { margin: 0; }
+/* 고르기 줄(왼쪽) + 쪽 넘기기(오른쪽). 둘 다 없으면 자리를 차지하지 않는다 */
+.results-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.results-bar:empty { display: none; }
+.results-bar > .row { margin: 0; gap: 10px; }
+/* 사람·활동 고르기 버튼은 설정 선택 버튼 높이(--h-choice)로: 등록한 분이 8명이어도 한 줄에 */
+.results-bar .btn { min-height: var(--h-choice); padding: 0 16px; font-size: 21px; }
+.results-nav { margin-left: auto; }
+.results-nav:empty { display: none; }
+
+/* 쪽 넘기기 (ui/fit-pages.js) */
+.fit-nav { display: flex; align-items: center; gap: 14px; }
+.fit-nav .btn { min-height: 56px; min-width: 120px; padding: 0 18px; font-size: 22px; }
+.fit-nav-count { font-size: 22px; font-weight: 600; color: var(--c-text-sub); white-space: nowrap; }
 .result-note { font-size: 22px; color: var(--c-text-sub); margin: 0 0 16px; }
 .result-trend { margin-bottom: 24px; }
 .result-trend h3 { font-size: 24px; margin: 0 0 8px; }
@@ -1130,3 +1163,22 @@ th { background: var(--c-page); color: var(--c-text-sub); font-weight: 600; }
 .find-level-tag { padding: 2px 10px; border-radius: 999px; background: var(--step-bg); color: var(--step-fg); font-size: 15px; font-weight: 700; }
 .find-recommend .choice { padding: 0 16px; }
 .find-recommend .find-note { font-size: 17px; }
+
+/* ---------- 7인치 화면 (1280×720) 촘촘하게 (2026-12-03) ----------
+   라즈베리파이 Touch Display 2 에서 스크롤이 생기지 않게 세로가 짧은 화면에서만 여백을 줄인다.
+   PC 큰 화면 모양은 그대로. 목록이 길어지는 화면(설정·활동 기록)은 쪽으로 넘긴다 (ui/fit-pages.js) */
+@media (max-height: 760px) {
+  .settings-wrap { padding-top: 12px; }
+  .page { gap: 14px; }
+  .page-card { padding: 20px 26px; gap: 14px; }
+  .program-bar { margin-bottom: 12px; }
+  .program-body { gap: 12px; }
+  .act-card { padding: 20px 28px; gap: 12px; }
+  .msg { padding: 12px 22px; }
+  .act-list { gap: 6px; }
+  .act-list li { padding: 7px 18px; font-size: 21px; }
+  .act-answer { min-height: 88px; }
+  .act-art-lg { width: 88px; height: 88px; border-radius: 26px; }
+  .act-card.cam-box { width: 204px; padding: 10px; }
+  .cam-box .cam-off { padding: 4px 0; font-size: 20px; line-height: 1.4; }
+}
