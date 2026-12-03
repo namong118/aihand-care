@@ -5,6 +5,10 @@ import { h, button, message } from '../../ui/components.js';
 import { handIcon } from '../../ui/icons.js';
 import { speak } from '../../ui/voice.js';
 import { camBox, withCam } from '../../ui/cam-box.js';
+// 칭찬 그림 (2026-12-03 B가 준비). Vite 가 앱에 함께 묶으므로 인터넷 없이도 나온다
+import praiseGood from './images/praise-good.png';
+import praiseWellDone from './images/praise-well-done.png';
+import praiseBest from './images/praise-best.png';
 import { stepLine, progressTexts, pickPraise, OLD_HAND_TEXT, MANUAL_HINT_TEXT, REST_SKIPPED_TEXT, REST_SKIPPED_VOICE, FINISH_TEXT } from './logic.js';
 
 /**
@@ -69,6 +73,9 @@ function poseIcon(name, size) {
   if (paths) icon.querySelector('svg').innerHTML = paths;
   return icon;
 }
+
+/** 칭찬 문구 → 그 아래 그림 (logic.js PRAISE_TEXTS 와 같은 문구) */
+const PRAISE_ICONS = { '좋아요!': praiseGood, '잘하셨어요!': praiseWellDone, '최고예요!': praiseBest };
 
 /** 한 번만 눌리는 버튼. 누르면 바로 잠가서 두 번 눌러도 회차가 두 개 시작되지 않게 한다 */
 function onceButton(label, onClick, opts) {
@@ -314,7 +321,10 @@ export function createScreen(container, poses, hand = null) {
       // set() 이 캠 칸을 닫기 전에 웹캠 상태를 먼저 본다
       const praise = pickPraise();
       const msg = method === 'skipped' ? message(REST_SKIPPED_TEXT, 'info') : message(praise, 'good');
-      if (method === 'manual' && camIsOn()) msg.append(h('br'), MANUAL_HINT_TEXT);
+      // 칭찬 바로 아래에 문구에 맞는 그림. 글자로 이미 말하므로 그림은 화면 읽기에서 건너뛴다 (alt 비움)
+      const icon = method === 'skipped' ? null : PRAISE_ICONS[praise];
+      if (icon) msg.append(h('img', { src: icon, alt: '', style: { display: 'block', height: '120px', margin: '10px auto 6px' } }));
+      if (method === 'manual' && camIsOn()) msg.append(icon ? '' : h('br'), MANUAL_HINT_TEXT);
       msg.style.textAlign = 'center';
       set(
         msg,
