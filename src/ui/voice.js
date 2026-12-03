@@ -16,6 +16,11 @@ import { splitSentences, toSpoken } from './voice-text.js';
 const BASE = `${import.meta.env.BASE_URL}voice/`;
 /** 실시간 읽기 서버 (vite.config.js 가 같은 기기 127.0.0.1:8090 으로 넘긴다) */
 const TTS_URL = '/tts';
+/**
+ * 읽기 서버를 기다리는 최대 시간. 넘으면 그 문장부터 브라우저 음성으로 넘어간다 (서버가 멈춰도 앱이 멈추지 않게).
+ * 노트북에서 한 문장에 2.7초 걸렸다 (docs/voice.md). 라즈베리파이는 더 느릴 수 있어 넉넉히 둔다 [라즈베리파이 검증 필요]
+ */
+const TTS_TIMEOUT_MS = 10000;
 
 let token = 0; // 새 문구를 말하거나 멈추면 하나 늘린다. 이전 문구의 남은 문장은 이어서 재생하지 않는다
 let current = null; // 지금 재생 중인 Audio
@@ -50,18 +55,23 @@ export function preloadVoice(...texts) {
   }
 }
 
-/** 읽기 서버에 한 문장을 맡긴다 → 재생할 주소 (실패하면 null) */
+/** 읽기 서버에 한 문장을 맡긴다 → 재생할 주소 (실패하거나 TTS_TIMEOUT_MS 를 넘기면 null) */
 async function liveUrl(sentence) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TTS_TIMEOUT_MS);
   try {
     const res = await fetch(TTS_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: toSpoken(sentence) }), // "1번" → "일 번" 처럼 읽을 글자로
+      signal: controller.signal,
     });
     if (!res.ok) return null;
-    return URL.createObjectURL(await res.blob());
+    return URL.createObjectURL(await res.blob()); // 음성을 받는 동안에도 시간 제한이 걸려 있다
   } catch {
-    return null;
+    return null; // 서버 없음·오류·시간 넘김
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -89,8 +99,8 @@ function playSequence(items) {
     } else {
       // 읽기 서버는 한 번에 한 문장씩 만든다. 이 문장이 준비된 뒤에 다음 문장을 맡겨야 첫 소리가 늦어지지 않는다
       const url = await pending[k];
-      load(k + 1);
       if (my !== token) {
+        // 기다리는 동안 화면이 바뀌었다 (다른 문구·멈춤). 다음 문장은 서버에 맡기지 않는다
         if (url) URL.revokeObjectURL(url);
         return;
       }
@@ -98,6 +108,7 @@ function playSequence(items) {
         speakSynth(items.slice(k).map((x) => x.sentence).join(' '));
         return;
       }
+      load(k + 1);
       audio = new Audio(url);
       const free = () => URL.revokeObjectURL(url);
       audio.addEventListener('ended', free, { once: true });
