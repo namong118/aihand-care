@@ -33,31 +33,38 @@ AIHand 로봇손과 함께하는 **어르신 두뇌·손 놀이 활동** 웹 앱
 ```mermaid
 flowchart TB
   subgraph WEB["라즈베리파이 5 Chromium · 웹 앱 (src/)"]
-    DASH["대시보드<br/>홈 · 상태 표시줄 · 결과 · CSV"]
-    PROG["프로그램 4종<br/>STEP 1 ~ STEP 4"]
+    DASH["대시보드<br/>홈 · 코스 · 나의 시작 찾기 · 상태 표시줄 · 결과 · CSV"]
+    LOGIN["얼굴 로그인 (login/)<br/>호칭 · 동의 · 사용자 등록"]
+    PROG["프로그램 4종<br/>STEP 1 ~ STEP 4 · 짝 도전 포함"]
     CTX["ctx<br/>프로그램이 장치를 부르는 창구"]
     subgraph CORE["공통 모듈 (core/)"]
       HAND["hand<br/>MediaPipe 손 인식"]
       ROBOT["robot<br/>mock · serial · protocol"]
-      CARD["card<br/>카드 입력"]
+      CARD["card<br/>색 카드 · 숫자 · 얼굴"]
       LOG["log<br/>활동 기록"]
     end
-    DASH --> PROG --> CTX
+    GUARD["보호자 보내기 (guardian/)<br/>연결 QR · 대기열"]
+    DASH -- "코스 시작" --> LOGIN
+    DASH --> PROG
+    LOGIN & PROG --> CTX
     CTX --> HAND & ROBOT & CARD & LOG
+    DASH -- "코스가 끝나면 요약" --> GUARD
   end
 
   CAM["웹캠 (C270)"] --> HAND
   ROBOT -- "USB 시리얼 115200" --> MB
-  MB -- "카드 값" --> CARD
+  MB -- "카드 · 숫자 · 얼굴 값" --> CARD
+  GUARD -- "인터넷이 되면" --> SB["Supabase<br/>userId · 요약만"]
+  SB --> PWA["보호자 폰 앱 (PWA)<br/>guardian/phone/"]
 
   subgraph HW["AIHand 하드웨어"]
-    MB["micro:bit<br/>펌웨어 (firmware/)"]
+    MB["micro:bit<br/>펌웨어 F5 (firmware/)"]
     BOARD["Start:bit 확장보드"]
     SERVO["서보 6개<br/>손가락 5 · 손목"]
-    WC["WonderCam<br/>태그 · 숫자 인식"]
+    WC["WonderCam<br/>태그 · 숫자 · 얼굴 · 공"]
     MB <--> BOARD
     BOARD --> SERVO
-    WC --> BOARD
+    WC -- "I2C" --> BOARD
   end
 ```
 
