@@ -34,6 +34,7 @@ import {
 import { loadSavedSettings, saveSettings, removeOldUsers } from './dashboard/prefs.js';
 import { createLevelStore } from './dashboard/user-levels.js';
 import { h, button, message } from './ui/components.js';
+import { confirmDialog } from './ui/confirm-dialog.js';
 import { PROGRAMS } from './programs/index.js';
 import login from './login/index.js';
 import { createUserStore } from './login/users.js';
@@ -72,6 +73,7 @@ function updateStatusbar() {
         showResults();
       },
       toggleSettings,
+      goHome: askGoHome,
     },
     settingsOpen,
   });
@@ -147,6 +149,26 @@ function toggleSettings(open = !settingsOpen) {
   // 설정이 열려 있는 동안은 메인 화면을 숨긴다. 설정 내용이 길어서 아래 메인 화면이 밀려 내려가 보였다
   layoutEl.hidden = open;
   window.scrollTo(0, 0);
+}
+
+// 상단 바 로고를 누르면: 홈으로 갈지 한 번 묻는다 (확인 창). 코스 중이면 "코스 그만하기"와 같게 끝낸다
+function askGoHome() {
+  if (screen === 'home') {
+    if (settingsOpen) toggleSettings(false); // 홈에서 설정만 열려 있으면 닫기만 (잃는 것이 없다)
+    return;
+  }
+  const leave = () => {
+    if (settingsOpen) toggleSettings(false);
+    if (course) stopCourse(); // 기록 저장·보호자 앱 요약 보내기까지 그만하기와 같다
+    else showHome();
+  };
+  if (course) {
+    confirmDialog({ question: '코스를 그만하고 홈으로 갈까요?', detail: '지금까지 한 활동 기록은 남아요.', yesLabel: '홈으로', onYes: leave });
+  } else if (finding) {
+    confirmDialog({ question: '나의 시작 찾기를 그만하고 홈으로 갈까요?', detail: '시작 단계는 정하지 않고 끝나요.', yesLabel: '홈으로', onYes: leave });
+  } else {
+    confirmDialog({ question: '홈으로 돌아갈까요?', yesLabel: '홈으로', onYes: leave });
+  }
 }
 
 // "AIHand 연결" 버튼. 포트 고르기 창은 클릭 안에서만 열리므로 await 앞에 다른 일을 하지 않는다.

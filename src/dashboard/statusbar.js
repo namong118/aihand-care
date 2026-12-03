@@ -76,6 +76,21 @@ function handPill(d, actions) {
   ];
 }
 
+/** 앱 이름. goHome 이 있으면 누를 수 있는 버튼 (누르면 홈으로 갈지 묻는다, main.js) */
+function brand(goHome) {
+  const parts = [
+    h('img', { class: 'topbar-logo', src: LOGO_SRC, alt: '', width: 36, height: 36 }),
+    h('span', { class: 'topbar-name' }, '손잇다'),
+    h('span', { class: 'topbar-name-en', lang: 'en' }, 'SON:IT'),
+  ];
+  if (!goHome) return h('div', { class: 'topbar-brand' }, ...parts);
+  return h(
+    'div',
+    { class: 'topbar-brand-wrap' },
+    h('button', { type: 'button', class: 'topbar-brand topbar-home', 'aria-label': '손잇다, 처음 화면으로', onClick: goHome }, ...parts),
+  );
+}
+
 /**
  * @param el        상단 바 자리 (#statusbar)
  * @param devices   devices.status() 결과
@@ -91,13 +106,7 @@ export function renderStatusbar(el, { devices, actions = {}, settingsOpen = fals
     h(
       'div',
       { class: 'topbar' },
-      h(
-        'div',
-        { class: 'topbar-brand' },
-        h('img', { class: 'topbar-logo', src: LOGO_SRC, alt: '', width: 36, height: 36 }),
-        h('span', { class: 'topbar-name' }, '손잇다'),
-        h('span', { class: 'topbar-name-en', lang: 'en' }, 'SON:IT'),
-      ),
+      brand(actions.goHome),
       h(
         'div',
         { class: 'topbar-status', role: 'status', 'aria-label': '장치 상태' },
