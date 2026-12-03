@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { voiceLines as step4VoiceLines, stepLine, OLD_HAND_TEXT, REST_DONE_TEXT, REST_SKIPPED_VOICE, FINISH_TEXT, finishRows, POSE_SHORT, progressTexts } from './logic.js';
+import { voiceLines as step4VoiceLines, stepLine, OLD_HAND_TEXT, REST_DONE_TEXT, REST_SKIPPED_VOICE, FINISH_TEXT, CHOOSER_TEXT, INTRO_GUIDE_TEXT, introLine, finishRows, POSE_SHORT, progressTexts } from './logic.js';
 import {
   expandRoutine,
   holdMsOf,
@@ -245,6 +245,12 @@ describe('음성 문구 (#61)', () => {
     const lines = step4VoiceLines(routines, poses);
     expect(lines).toEqual(expect.arrayContaining(['주먹을 쥐어 보세요', '주먹(바위)', OLD_HAND_TEXT, REST_DONE_TEXT, REST_SKIPPED_VOICE, FINISH_TEXT]));
     expect(lines).not.toContain('하나');
+  });
+
+  it('고르는 화면 제목과 루틴 소개(이름·설명·공통 안내)도 voiceLines 에 들어 있다', () => {
+    const routines = [{ id: 'r', title: '손 깨우기', description: '손을 풀어요.', steps: [] }];
+    expect(introLine(routines[0])).toBe(`손 깨우기. 손을 풀어요. ${INTRO_GUIDE_TEXT}`);
+    expect(step4VoiceLines(routines, poses)).toEqual(expect.arrayContaining([CHOOSER_TEXT, introLine(routines[0])]));
   });
 });
 

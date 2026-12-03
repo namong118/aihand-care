@@ -12,7 +12,7 @@
   {
     "id": "finger-count",
     "title": "손가락 숫자 세기",
-    "description": "손가락을 하나씩 펴면서 하나부터 다섯까지 세어 봐요. 어려운 동작은 건너뛰어도 괜찮아요.",
+    "description": "손가락을 하나씩 펴면서 하나부터 다섯까지 세어 봐요.",
     "repeat": 1,
     "steps": [
       { "pose": "INDEX", "holdMs": 1000, "say": "검지를 펴 보세요" },
