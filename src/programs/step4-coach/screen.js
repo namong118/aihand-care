@@ -5,7 +5,7 @@ import { h, button, message } from '../../ui/components.js';
 import { handIcon } from '../../ui/icons.js';
 import { speak } from '../../ui/voice.js';
 import { camBox, withCam } from '../../ui/cam-box.js';
-import { stepLine, OLD_HAND_TEXT, REST_DONE_TEXT, REST_SKIPPED_TEXT, REST_SKIPPED_VOICE, FINISH_TEXT } from './logic.js';
+import { stepLine, progressTexts, OLD_HAND_TEXT, REST_DONE_TEXT, REST_SKIPPED_TEXT, REST_SKIPPED_VOICE, FINISH_TEXT } from './logic.js';
 
 const METHOD_TEXT = {
   detected: '손 인식으로 확인',
@@ -83,6 +83,22 @@ export function createScreen(container, poses, hand = null) {
     cam = null;
   }
 
+  /**
+   * 글상자(.msg)와 카드 밖 안내 줄의 글 시작 위치를 흰 카드 안 글 시작 위치에 맞춘다 (2026-12-03 B).
+   * 카드 안쪽 여백은 화면 높이에 따라 32px/28px 로 바뀌므로(styles.css) 숫자를 박지 않고 빈 카드를 잠깐 넣어 잰다.
+   * 글상자는 상자 테두리는 그대로 두고 안쪽 여백만 바꾼다.
+   */
+  function alignText() {
+    const probe = h('div', { class: 'act-card', style: { position: 'absolute', visibility: 'hidden' } });
+    area.append(probe);
+    const pad = getComputedStyle(probe).paddingLeft;
+    probe.remove();
+    for (const el of area.querySelectorAll('.msg, .act-foot-text')) {
+      el.style.paddingLeft = pad;
+      el.style.paddingRight = pad;
+    }
+  }
+
   function set(...children) {
     closeCam();
     area.innerHTML = '';
@@ -92,7 +108,11 @@ export function createScreen(container, poses, hand = null) {
     footText = null;
     oldNotice = null;
     area.append(...children.flat().filter(Boolean));
+    alignText();
   }
+
+  /** 가운데 정렬한 버튼 줄 (루틴 소개, 동작 화면) */
+  const centerRow = (...buttons) => h('div', { class: 'row', style: { 'justify-content': 'center' } }, ...buttons);
 
   return {
     /**
@@ -149,15 +169,14 @@ export function createScreen(container, poses, hand = null) {
       set(
         h(
           'div',
-          { class: 'act-card' },
+          // 제목·설명·버튼 모두 가운데 정렬 (2026-12-03 B)
+          { class: 'act-card', style: { 'text-align': 'center' } },
           // 제목 글씨는 다른 활동 소개 화면과 같은 기본값(act-question 60px)
           h('p', { class: 'act-question' }, routine.title),
           h('p', { class: 'act-text' }, routine.description),
           h('p', { class: 'act-text' }, '로봇을 보면서 같은 손모양을 함께 만들어 주세요. 힘들면 건너뛰어도 괜찮아요.'),
         ),
-        h(
-          'div',
-          { class: 'row' },
+        centerRow(
           onceButton('시작하기', onStart),
           onBack ? onceButton('다른 손운동 고르기', onBack, { variant: 'secondary' }) : null,
         ),
@@ -174,14 +193,16 @@ export function createScreen(container, poses, hand = null) {
      */
     step({ index, count, step, rounds, holdMs }, { onDone, onSkip }) {
       const holdSec = (holdMs / 1000).toFixed(1);
-      const where = rounds > 1 ? `동작 ${index} / ${count} · 반복 ${step.round} / ${rounds}` : `동작 ${index} / ${count}`;
+      const where = progressTexts({ index, count, round: step.round, rounds });
       countText = h('p', { class: 'act-prompt', 'aria-live': 'polite', style: { padding: '0', color: 'var(--step-fg)', 'min-width': '2.5em' } }, '');
       oldSpoken = false;
-      // 아래 줄 모양은 STEP 1·2와 같게: 왼쪽 안내 한 줄 + 오른쪽 버튼 (docs/ui-classes.md act-foot).
+      // 아래쪽: 안내 한 줄 → 그 아래 가운데에 "따라 했어요"·"건너뛰기" (2026-12-03 B).
       // 미리 든 손 안내는 STEP 2 손 인식 안내처럼 안내 한 줄 자리에 노란 글상자로 바꿔 보여 준다.
-      // 같은 줄 안에서 바뀌고 줄 높이는 버튼(64px)이 정하므로, 안내가 떠도 버튼 위치가 변하지 않는다 (#101)
-      footText = h('p', { class: 'act-foot-text' }, '로봇을 보면서 따라 해 주세요. 손 인식이 안 되면 "따라 했어요"를 눌러 주세요.');
-      oldNotice = h('p', { class: 'msg msg-retry act-foot-notice', 'aria-live': 'polite', hidden: true }, `↻ ${OLD_HAND_TEXT}`);
+      // 둘을 같은 칸에 겹쳐 두고 visibility 로 하나만 보이게 해서, 칸 높이(큰 쪽 = 글상자)가 변하지 않는다.
+      // 그래서 안내가 떠도 버튼 위치가 같다 (#101)
+      const layer = { 'grid-area': '1 / 1', 'align-self': 'center', margin: '0' };
+      footText = h('p', { class: 'act-foot-text', style: layer }, '로봇을 보면서 따라 해 주세요. 손 인식이 안 되면 "따라 했어요"를 눌러 주세요.');
+      oldNotice = h('p', { class: 'msg msg-retry act-foot-notice', 'aria-live': 'polite', style: { ...layer, visibility: 'hidden' } }, `↻ ${OLD_HAND_TEXT}`);
       gaugeBar = h('div', { class: 'gauge-fill' });
       // act-label 기본은 18px 라서 고령자 UX 기준(24px 이상)으로 올린다 (STEP 2 "손이 안 보여요"와 같은 방식)
       gaugeText = h('span', { class: 'act-label', style: { 'font-size': '24px' } }, `유지: 0.0 / ${holdSec}초`);
@@ -194,7 +215,13 @@ export function createScreen(container, poses, hand = null) {
       cam = camBox(hand); // 오른쪽 내 손 캠 화면: 손이 카메라에 잘 보이는지 (2026-11-27 실물 테스트)
       area.innerHTML = '';
       area.append(
-        h('div', { class: 'act-head' }, h('span', { class: 'act-progress' }, where)),
+        // 진행 표시: 동작은 활동 색 알약, 반복은 흰 알약(act-tag)으로 따로 (반복이 1번이면 없음)
+        h(
+          'div',
+          { class: 'act-head' },
+          h('span', { class: 'act-progress' }, where.step),
+          where.round ? h('span', { class: 'act-tag', style: { 'font-weight': '600' } }, where.round) : null,
+        ),
         // 왼쪽: 동작 안내 + 유지 게이지, 오른쪽: 내 손 캠 화면 (2026-11-27 A)
         withCam(
           h(
@@ -207,25 +234,20 @@ export function createScreen(container, poses, hand = null) {
               h(
                 'div',
                 { style: { display: 'flex', 'flex-direction': 'column', gap: '6px', flex: '1 1 300px', 'min-width': '0' } },
+                // "손모양: 주먹(바위)" 줄은 뺐다 (2026-12-03 B). 손 그림과 안내 문장으로 충분하다
                 h('p', { class: 'act-question', style: { 'font-size': '44px', 'line-height': '1.3' } }, sayOf(step)),
-                // 유지 시간은 아래 게이지 글자("유지: 0.0 / 1.0초")에 보이므로 여기서는 손모양만
-                h('p', { class: 'act-text' }, `손모양: ${labelOf(step.pose)}`),
               ),
               countText,
             ),
-            h('div', { class: 'act-card', style: { gap: '10px', padding: '20px 32px' } }, gauge, gaugeText),
+            // 위아래 여백만 줄인다. 양옆은 카드 기본값 그대로라 글 시작 위치가 위 카드와 같다
+            h('div', { class: 'act-card', style: { gap: '10px', 'padding-top': '20px', 'padding-bottom': '20px' } }, gauge, gaugeText),
           ),
           cam,
         ),
-        h(
-          'div',
-          { class: 'act-foot' },
-          footText,
-          oldNotice,
-          button('따라 했어요', onDone),
-          button('건너뛰기', onSkip, { variant: 'secondary' }),
-        ),
+        h('div', { style: { display: 'grid' } }, footText, oldNotice),
+        centerRow(button('따라 했어요', onDone), button('건너뛰기', onSkip, { variant: 'secondary' })),
       );
+      alignText();
       speak(sayOf(step));
     },
 
@@ -242,8 +264,8 @@ export function createScreen(container, poses, hand = null) {
       gaugeText.textContent = `유지: ${(shown / 1000).toFixed(1)} / ${(holdMs / 1000).toFixed(1)}초`;
       if (countText.textContent !== count) countText.textContent = count;
       // 안내 한 줄과 미리 든 손 안내는 같은 자리에서 하나만 보인다
-      oldNotice.hidden = !showOld;
-      footText.hidden = showOld;
+      oldNotice.style.visibility = showOld ? 'visible' : 'hidden';
+      footText.style.visibility = showOld ? 'hidden' : 'visible';
       if (showOld && !oldSpoken) {
         oldSpoken = true;
         speak(OLD_HAND_TEXT);

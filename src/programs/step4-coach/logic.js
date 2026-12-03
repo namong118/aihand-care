@@ -142,6 +142,20 @@ export function summarizeSteps(results) {
   };
 }
 
+// ---------- 동작 화면 진행 표시 ----------
+
+/**
+ * 동작 화면 위쪽 진행 표시 글자 (2026-12-03 B).
+ * 반환: { step: '6동작 중 4번째', round: '3번 반복 중 2번째' | null }  반복이 1번이면 round 는 null (표시 안 함)
+ *   index·count: 펼친 동작 기준 (expandRoutine), round·rounds: 반복 몇 번째 / 몇 번
+ */
+export function progressTexts({ index, count, round, rounds }) {
+  return {
+    step: `${count}동작 중 ${index}번째`,
+    round: rounds > 1 ? `${rounds}번 반복 중 ${round}번째` : null,
+  };
+}
+
 // ---------- 끝 화면 동작 목록 ----------
 
 /** 손 그림 아래 짧은 이름. poses.json 의 label("주먹(바위)")은 동작 6개를 한 줄에 놓기에 길어서 줄인다 (보호자 앱과 같은 이름) */
