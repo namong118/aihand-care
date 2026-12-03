@@ -10,13 +10,13 @@ export const SLOTS = 4;
 export const ROUNDS = 5;
 
 /**
- * 단계별 값 (11/20 A가 시험 페이지로 확인한 값)
+ * 단계별 값 (11/20 A가 시험 페이지로 확인한 값, 12/3 섞는 횟수를 4·6·8 → 2·4·6으로 줄임: 너무 어렵다는 의견)
  *   swaps: 자리 바꾸는 횟수, moveMs: 카드 한 장이 한 번 움직이는 시간, asks: 한 판에 묻는 자리 수
  */
 export const LEVELS = {
-  1: { swaps: 4, moveMs: 1000, asks: 1 },
-  2: { swaps: 6, moveMs: 800, asks: 2 },
-  3: { swaps: 8, moveMs: 600, asks: 2 },
+  1: { swaps: 2, moveMs: 1000, asks: 1 },
+  2: { swaps: 4, moveMs: 800, asks: 2 },
+  3: { swaps: 6, moveMs: 600, asks: 2 },
 };
 
 /** 단계 값. 1~3이 아니면 1단계, 속도 느리게면 moveMs ×1.5 */

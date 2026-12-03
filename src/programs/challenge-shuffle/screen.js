@@ -12,9 +12,9 @@ const BACK = 'repeating-linear-gradient(45deg, #5B3FA6 0 14px, #6E52B8 14px 28px
 
 /** 단계 고르기 버튼 아래 한 줄 설명 (공통 부품 levelPicker) */
 const LEVELS = [
-  { level: 1, desc: '천천히 네 번 섞어요. 한 자리를 물어요.' },
-  { level: 2, desc: '여섯 번 섞어요. 두 자리를 물어요.' },
-  { level: 3, desc: '빠르게 여덟 번 섞어요. 두 자리를 물어요.' },
+  { level: 1, desc: '천천히 두 번 섞어요. 한 자리를 물어요.' },
+  { level: 2, desc: '네 번 섞어요. 두 자리를 물어요.' },
+  { level: 3, desc: '빠르게 여섯 번 섞어요. 두 자리를 물어요.' },
 ];
 
 export function createScreen(container, colors) {
