@@ -5,7 +5,7 @@
 #   jobs.json = [{ "text": 읽을 글자, "file": 파일 이름 }, ...]
 # 앱이 실행 중에 음성을 만드는 일은 없다. 모든 문장은 미리 만든 파일이다 (코스 끝 인사도, PR #159)
 #
-# 설정은 여기 한곳에: 목소리 1번, 품질(num_steps) 5, CPU 2개 (2026-11-25 D가 들어 보고 정함)
+# 설정은 여기 한곳에: 목소리 1번, 품질(num_steps) 10, 빠르기 0.9, CPU 2개 (2026-11-25 정함, 2026-12-03 D가 들어 보고 품질·빠르기를 바꿈)
 # 모델 폴더: 환경 변수 VOICE_MODEL_DIR, 없으면 ~/aihand-ai/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11
 # 필요한 것: pip install sherpa-onnx (numpy 없이 동작)
 
@@ -21,14 +21,20 @@ import wave
 import sherpa_onnx
 
 VOICE_ID = 1  # 목소리 번호 (0~9)
-STEPS = 5  # 품질: 3 은 어색했고 8 은 느렸다
-SPEED = 1.0
+STEPS = 10  # 품질: 5 에서는 문장 끝 글자("요" 등)가 짧고 약해 잘린 듯 들렸다. 파일을 미리 만드니 느려도 된다
+SPEED = 0.9  # 조금 천천히: 끝 글자가 또렷하고 인사가 부드럽게 끝난다 (1.0 과 비교해 들어 봄)
 THREADS = 2  # 4개로 늘려도 거의 빨라지지 않았다. 적게 써서 라즈베리파이 열을 줄인다
 LANG = 'ko'
 OUT_RATE = 22050  # Supertonic 은 44100 Hz. 목소리에는 22050 이면 충분하고 파일이 절반이 된다
 LEAD_MS = 30  # 앞 무음 (짧을수록 빨리 들린다)
 TAIL_MS = 300  # 뒤 무음 (문장을 이어 읽을 때 쉼)
 SILENCE = 300  # 16비트 기준 이 크기 이하는 무음으로 본다
+
+# 문장 하나만 끝을 더 늘여 읽기: 읽을 글자 → (실제로 읽힐 글자, 빠르기). 화면 글자는 그대로다
+# '~' 로 끝내면 끝 글자를 늘여 읽는다 (2026-12-03 D가 들어 보고 정함)
+STRETCH = {
+    '잘하셨어요!': ('잘하셨어요~', 0.85),
+}
 
 DEFAULT_MODEL = pathlib.Path.home() / 'aihand-ai' / 'tts-models' / 'sherpa-onnx-supertonic-3-tts-int8-2026-05-11'
 
@@ -61,7 +67,7 @@ def synthesize(tts, text):
     g = sherpa_onnx.GenerationConfig()
     g.sid = VOICE_ID
     g.num_steps = STEPS
-    g.speed = SPEED
+    text, g.speed = STRETCH.get(text, (text, SPEED))
     g.extra['lang'] = LANG
     audio = tts.generate(text, g)
     samples = [max(-32768, min(32767, int(s * 32767))) for s in audio.samples]
@@ -95,7 +101,8 @@ def wav_bytes(samples, rate):
 
 def settings():
     """음성 파일 표(src/data/voice.json)에 적는 설정. 바뀌면 npm run voice 가 모두 다시 만든다"""
-    return {'engine': 'supertonic-3-int8', 'voice': VOICE_ID, 'steps': STEPS, 'speed': SPEED, 'rate': OUT_RATE}
+    return {'engine': 'supertonic-3-int8', 'voice': VOICE_ID, 'steps': STEPS, 'speed': SPEED, 'rate': OUT_RATE,
+            'stretch': sorted(STRETCH)}
 
 
 def batch(jobs_path, out_dir):
