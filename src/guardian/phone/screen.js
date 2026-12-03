@@ -17,6 +17,7 @@ import {
   recordText,
   activityColumns,
   homeIdea,
+  rhythmText,
   findRoutine,
   routineSizeText,
   POSE_SHORT,
@@ -353,7 +354,7 @@ function insightTabs({ summaries, today, insTab, onInsTab, trendProgram, onTrend
         }),
       ),
       points.length
-        ? [h('p', { class: 'sub-note' }, `평균 반응 시간 (최근 ${points.length}일)`), lineChart(points, info.color, `${info.name} 평균 반응 시간`), h('p', { class: 'sub-note' }, REACTION_NOTE[tp] ?? '')]
+        ? [h('p', { class: 'sub-note' }, `평균 반응 시간 (기록이 있는 날 중 최근 ${points.length}일)`), lineChart(points, info.color, `${info.name} 평균 반응 시간`), h('p', { class: 'sub-note' }, REACTION_NOTE[tp] ?? '')]
         : h('p', { class: 'ins-line' }, '이 활동의 반응 시간 기록이 아직 없어요.'),
     ];
   } else {
@@ -361,7 +362,7 @@ function insightTabs({ summaries, today, insTab, onInsTab, trendProgram, onTrend
     const most = Math.max(1, ...r.byDow);
     body = [
       h('p', { class: 'sub-note' }, '최근 8주 · 요일별 함께한 횟수'),
-      r.top.length ? h('p', { class: 'ins-line' }, `주로 ${r.top.join('·')}요일 ${r.when}에 함께하세요.`) : h('p', { class: 'ins-line' }, '최근 8주 기록이 아직 없어요.'),
+      h('p', { class: 'ins-line' }, rhythmText(r)),
       h(
         'div',
         { class: 'dows', role: 'img', 'aria-label': `요일별 함께한 횟수: ${r.byDow.map((n, i) => `${DOW[i]} ${n}번`).join(', ')}` },
@@ -585,8 +586,8 @@ function routineCard(activity, routines, current, onRoutine, color) {
 }
 
 /** 함께 해 볼 거리 */
-function ideaCard(activity) {
-  const idea = homeIdea(activity);
+function ideaCard(activity, routines) {
+  const idea = homeIdea(activity, routines);
   if (!idea) return null;
   return h('section', { class: 'card idea' }, h('h3', {}, '함께 해 볼 거리'), h('p', { class: 'idea-main' }, idea.main), h('p', { class: 'idea-how' }, idea.how));
 }
@@ -618,7 +619,7 @@ function activityView(course, program, { routines, routine, onOpen, onRoutine })
     ),
     columnsCard(a, info.color),
     program === 'step4-coach' ? routineCard(a, routines, routine, onRoutine, info.color) : null,
-    ideaCard(a),
+    ideaCard(a, routines),
   ];
 }
 
@@ -731,7 +732,7 @@ function reportCourse(course, routines, label) {
         h('h3', {}, info.tag ? h('span', { class: `pill ${info.color}` }, info.tag) : null, info.name, h('span', { class: 'act-long' }, recordText(a).long)),
         columnsCard(a, info.color),
         a.program === 'step4-coach' ? routineList(a, routines, info.color) : null,
-        ideaCard(a),
+        ideaCard(a, routines),
       );
     }),
   );
