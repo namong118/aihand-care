@@ -51,6 +51,32 @@ export function createHand({ poses, loadWebcam = () => import('./mediapipe.js') 
       return () => listeners.delete(cb);
     },
 
+    /**
+     * 웹캠 미리 보기 (ctx.hand.preview). 프로그램 화면에 사용자가 자기 손을 볼 수 있게 한다.
+     * 프로그램이 만든 <video> 에 지금 웹캠 영상을 이어 준다. 카메라를 새로 켜지 않고 같은 영상을 나눠 쓴다.
+     * 웹캠을 켜거나 끄거나 카메라를 바꾸면 알아서 따라간다.
+     *   onActive(true|false): 영상이 나오는지 (웹캠이 꺼져 있으면 false → 프로그램이 칸을 숨기면 된다)
+     * @returns 연결 끊기 함수 (화면을 바꿀 때 부른다)
+     */
+    attachPreview(video, onActive = () => {}) {
+      video.muted = true;
+      video.playsInline = true;
+      const update = () => {
+        const stream = webcamOn() ? webcam.video?.srcObject ?? null : null;
+        if (video.srcObject !== stream) {
+          video.srcObject = stream;
+          if (stream) video.play().catch(() => {});
+        }
+        onActive(Boolean(stream));
+      };
+      changeListeners.add(update);
+      update();
+      return () => {
+        changeListeners.delete(update);
+        video.srcObject = null;
+      };
+    },
+
     // ---- 대시보드 ----
     /**
      * "웹캠 켜기" 버튼, 개발자 입력의 카메라·해상도 고르기에서 부른다.
@@ -95,16 +121,10 @@ export function createHand({ poses, loadWebcam = () => import('./mediapipe.js') 
     /**
      * 손 인식 쉬기·다시 하기 (대시보드가 화면을 바꿀 때 부른다).
      * 손 인식은 활동 화면에서만 필요하다. 쉬는 동안 웹캠 영상은 그대로 두고 인식 계산만 멈춰서 라즈베리파이 열을 줄인다.
-     * 코스 끝 AI 인사처럼 무거운 일은 쉬는 중일 때만 한다 (isResting)
      */
     rest(on) {
       resting = Boolean(on);
       webcam?.setPaused?.(resting);
-    },
-
-    /** 손 인식이 쉬는 중인지 (웹캠이 꺼져 있어도 true: 인식 계산이 없다) */
-    isResting() {
-      return resting || !webcamOn();
     },
 
     /** 웹캠 끄기 → 화면 버튼(Mock)으로 */

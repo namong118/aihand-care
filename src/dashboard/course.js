@@ -4,7 +4,9 @@
 // 결과는 "활동 기록"으로만 보여 준다. 점수·비율처럼 평가로 보이는 말은 쓰지 않는다.
 
 import { h, button, message } from '../ui/components.js';
+import { pageHead, pageCard, pageTile, pageActions, headButton } from '../ui/page.js';
 import { findProgramInfo } from './catalog.js';
+import { levelText } from './find-start.js';
 
 const INPUT_TEXT = {
   hand: '손으로 해요 (카메라에 손을 보여 주세요)',
@@ -71,35 +73,49 @@ export function stepLabel(info) {
  * @param o.plan        [{ program, input }]
  * @param o.deviceNote  장치 상태 한 줄 (main.js 가 만든다)
  * @param o.who         지금 하시는 분 호칭 또는 "손님" (로그인 결과, #82)
+ * @param o.levels      그분의 시작 단계 { 활동 id: 단계 } (user-levels.js). 정해 둔 활동에 "보통부터" 알약. 손님은 {}
  * @param o.onStart     "시작하기"
  * @param o.onHome      "← 홈으로"
  */
-export function renderCourseIntro(container, { plan, deviceNote, who, onStart, onHome }) {
+export function renderCourseIntro(container, { plan, deviceNote, who, levels = {}, onStart, onHome }) {
   container.innerHTML = '';
   container.append(
     h(
       'div',
-      { class: 'course' },
-      whoPill(who),
-      h('h1', {}, `오늘의 활동 ${plan.length}가지`),
-      h('p', {}, '차례대로 이어서 해 볼까요? 하나가 끝나면 다음 활동으로 넘어가요.'),
+      { class: 'page' },
+      pageHead(whoEyebrow(who), `오늘의 활동 ${plan.length}가지`, headButton('← 홈으로', onHome)),
+      h('p', { class: 'page-text' }, '차례대로 이어서 해 볼까요? 하나가 끝나면 다음 활동으로 넘어가요.'),
+      // 홈의 활동 카드처럼 STEP 색 칸 4개
       h(
         'ol',
-        { class: 'course-list' },
+        { class: 'course-plan' },
         plan.map((step, i) =>
           h(
             'li',
-            { class: 'course-item' },
-            h('span', { class: 'course-order' }, `${i + 1}번째`),
-            h('span', { class: 'course-name' }, programTitle(step.program)),
-            h('span', { class: 'course-input' }, step.input === 'hand' ? '손' : '카드'),
+            { class: `course-plan-item${stepClass(step.program)}` },
+            h('span', { class: 'course-plan-order' }, `${i + 1}번째`),
+            h('strong', { class: 'course-plan-name' }, programTitle(step.program)),
+            h(
+              'span',
+              { class: 'course-plan-tags' },
+              h('span', { class: 'course-plan-tag' }, step.input === 'hand' ? '손으로' : '카드로'),
+              levels[step.program] !== undefined
+                ? h('span', { class: 'course-plan-tag' }, `${levelText(step.program, levels[step.program])}부터`)
+                : null,
+            ),
           ),
         ),
       ),
       deviceNote ? message(deviceNote, 'info') : null,
-      h('div', { class: 'row' }, button('시작하기', onStart), button('← 홈으로', onHome, { variant: 'secondary' })),
+      pageActions(button('시작하기', onStart)),
     ),
   );
+}
+
+/** 머리 위 작은 글자: "봄날 어르신의 코스" / "손님" (#82). 호칭만 보여 준다 */
+function whoEyebrow(who) {
+  if (!who) return null;
+  return h('span', { class: 'page-who', 'aria-label': `지금 하시는 분: ${who}` }, who);
 }
 
 /**
@@ -236,61 +252,61 @@ function dateText(date) {
  * 코스 요약 화면.
  * @param o.summary    summarizeCourse() 결과
  * @param o.who        지금 하시는 분 (#82)
+ * @param o.challenges 이어서 해 볼 도전 활동 [{ id, name, level }] (level: 그분의 도전 단계 1·2·3, 단계가 없는 활동(공 주고받기)은 null). 없으면 칸을 그리지 않는다
+ * @param o.onChallenge (id) => 그 도전 활동 열기 (그분의 단계로, docs/decisions.md 3번)
+ * @param o.greeting   "로봇의 오늘의 한마디" 칸에 보여 줄 인사 (greeting-logic.js 의 pickGreeting). 없으면 칸을 그리지 않는다
  * @param o.onHome     "처음으로"
  * @param o.onResults  "활동 기록 보기"
- * @returns { setGreeting(text) }  "오늘의 한마디" 칸 채우기 (AI 인사, src/ai/greeting.js). 처음에는 "준비하고 있어요"
  */
-export function renderCourseSummary(container, { summary, who, onHome, onResults }) {
+export function renderCourseSummary(container, { summary, who, greeting = null, challenges = [], onChallenge, onHome, onResults }) {
   const playedAll = summary.activities.every((a) => a.status === 'played');
-  // 오늘의 한마디: 코스 끝 따뜻한 인사. AI 가 만드는 데 몇 초 걸릴 수 있어서 먼저 칸을 그려 둔다
-  const greetingText = h('p', { class: 'act-text', 'aria-live': 'polite', style: { margin: '0' } }, '오늘의 한마디를 준비하고 있어요…');
-  const greetingCard = h(
-    'div',
-    { class: 'act-card', style: { margin: '12px 0', gap: '6px' } },
-    h('span', { class: 'act-label' }, '로봇의 오늘의 한마디'),
-    greetingText,
-  );
   container.innerHTML = '';
   container.append(
     h(
       'div',
-      { class: 'course' },
-      whoPill(who),
-      h('h1', {}, '오늘의 활동 기록'),
-      h('p', {}, dateText(summary.date)),
-      message(
-        summary.finished && playedAll ? '네 가지 활동을 모두 함께 해 주셨어요. 수고하셨어요!' : '오늘 함께한 활동이에요. 수고하셨어요!',
-        'good',
+      { class: 'page' },
+      pageHead(
+        h('span', {}, whoEyebrow(who), who ? ' · ' : '', dateText(summary.date)),
+        summary.finished && playedAll ? '모두 함께 해 주셨어요. 수고하셨어요!' : '오늘 함께한 활동이에요. 수고하셨어요!',
       ),
-      greetingCard,
+      // 코스 시작 화면과 같은 STEP 색 칸에 활동 기록 한 줄씩
       h(
-        'div',
-        { class: 'table-wrap' },
-        h(
-          'table',
-          { class: 'course-table' },
-          h('thead', {}, h('tr', {}, ['순서', '활동', '기록'].map((t) => h('th', { scope: 'col' }, t)))),
+        'ol',
+        { class: 'course-plan', 'aria-label': '오늘의 활동 기록' },
+        summary.activities.map((a) =>
           h(
-            'tbody',
-            {},
-            summary.activities.map((a) =>
-              h(
-                'tr',
-                { class: `course-row is-${a.status}` },
-                h('td', {}, `${a.order}번째`),
-                h('td', {}, programTitle(a.program)),
-                h('td', {}, activityText(a)),
-              ),
-            ),
+            'li',
+            { class: `course-plan-item is-${a.status}${stepClass(a.program)}` },
+            h('span', { class: 'course-plan-order' }, `${a.order}번째`),
+            h('strong', { class: 'course-plan-name' }, programTitle(a.program)),
+            h('span', { class: 'course-plan-record' }, activityText(a)),
           ),
         ),
       ),
-      h('div', { class: 'row' }, button('처음으로', onHome), button('활동 기록 보기', onResults, { variant: 'secondary' })),
+      // 오늘의 한마디: 미리 써 둔 따뜻한 인사 중 하나 (음성으로도 읽는다)
+      greeting
+        ? pageCard('로봇의 오늘의 한마디', h('p', { style: { margin: '0', 'font-size': '26px', 'line-height': '1.5' } }, greeting))
+        : null,
+      // 도전 활동은 코스에 넣지 않는다. 코스를 마친 뒤 원하시면 그분의 단계로 이어서 해 본다
+      challenges.length > 0 && onChallenge
+        ? h(
+            'section',
+            { class: 'course-challenges', 'aria-label': '도전 활동 해 보기' },
+            h('h2', {}, '도전 활동도 해 보시겠어요?'),
+            h(
+              'div',
+              { class: 'page-tile-grid' },
+              challenges.map((c) => pageTile(c.name, c.level ? `${c.level}단계로 해 봐요` : '이어서 해 봐요', () => onChallenge(c.id), { step: stepOfChallenge(c.id) })),
+            ),
+          )
+        : null,
+      pageActions(button('처음으로', onHome), button('활동 기록 보기', onResults, { variant: 'secondary' })),
     ),
   );
-  return {
-    setGreeting(text) {
-      greetingText.textContent = text;
-    },
-  };
+}
+
+/** 도전 활동 칸 색: 짝인 기본 활동의 STEP 색 (catalog 의 step, 없으면 회색) */
+function stepOfChallenge(id) {
+  const step = findProgramInfo(id)?.step;
+  return step ? `step${step}` : null;
 }

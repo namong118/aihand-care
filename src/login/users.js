@@ -15,6 +15,18 @@ export const USERS_KEY = 'aihand-care.users.v2';
 /** 호칭 최대 글자 수 (화면 버튼에 한 줄로 들어가게) */
 export const NAME_MAX = 12;
 
+/**
+ * 호칭 고르기 버튼 (2026-11-29 A). 키오스크에는 화면 키보드·한글 입력기가 없어서 글자를 칠 수 없다.
+ * 어르신도 글자를 치지 않고 고를 수 있게 미리 정한 호칭. 실명처럼 보이지 않는 낱말로 둔다
+ */
+export const NAME_SUGGESTIONS = Object.freeze(['봄날', '소나무', '햇살', '하늘', '바다', '들꽃', '단풍', '은하수']);
+
+/** 아직 아무도 쓰지 않은 호칭 고르기 버튼 (같은 호칭은 등록할 수 없으므로 뺀다) */
+export function freeNameSuggestions(users, suggestions = NAME_SUGGESTIONS) {
+  const taken = new Set(users.map((u) => cleanName(u.displayName)));
+  return suggestions.filter((name) => !taken.has(cleanName(name)));
+}
+
 /** 호칭 다듬기: 앞뒤 빈칸 빼고, 가운데 빈칸은 하나로 */
 export function cleanName(name) {
   return String(name ?? '').trim().replace(/\s+/g, ' ');

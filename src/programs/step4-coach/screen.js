@@ -3,15 +3,15 @@
 
 import { h, button, message } from '../../ui/components.js';
 import { handIcon } from '../../ui/icons.js';
+import { speak } from '../../ui/voice.js';
+import { camBox, withCam } from '../../ui/cam-box.js';
+import { stepLine, OLD_HAND_TEXT, REST_DONE_TEXT, REST_SKIPPED_TEXT, REST_SKIPPED_VOICE, FINISH_TEXT } from './logic.js';
 
 const METHOD_TEXT = {
   detected: '손 인식으로 확인',
   manual: '"따라 했어요" 버튼',
   skipped: '건너뜀',
 };
-
-/** 동작이 시작되기 전부터 같은 손모양을 들고 있을 때 안내 (logic.js 의 'old' 상태) */
-const OLD_HAND_TEXT = '손을 잠깐 내렸다가 다시 해 주세요.';
 
 /**
  * 게이지 카드와 미리 든 손 안내를 같은 칸에 겹쳐 두고 하나만 보이게 한다 (#101).
@@ -71,19 +71,28 @@ function onceButton(label, onClick, opts) {
   return btn;
 }
 
-export function createScreen(container, poses) {
+/** hand: ctx.hand (동작 화면 오른쪽 내 손 캠 화면에 쓴다, 2026-11-27 A). 없으면 캠 화면 없이 */
+export function createScreen(container, poses, hand = null) {
   container.innerHTML = '';
   const area = h('div', { class: 'program-body' });
   container.append(area);
   const labelOf = (name) => poses.find((p) => p.name === name)?.label ?? name;
-  const sayOf = (step) => step.say ?? labelOf(step.pose);
+  const sayOf = (step) => stepLine(step, labelOf);
   let gaugeBar = null;
   let gaugeText = null;
   let countText = null;
   let oldNotice = null;
   let gaugeCard = null;
+  let oldSpoken = false; // 이번 동작에서 미리 든 손 안내를 읽었는지 (동작마다 한 번만 읽는다)
+  let cam = null; // 동작 화면의 내 손 캠 화면 (화면을 바꾸면 끊는다)
+
+  function closeCam() {
+    cam?.close();
+    cam = null;
+  }
 
   function set(...children) {
+    closeCam();
     area.innerHTML = '';
     gaugeBar = null;
     gaugeText = null;
@@ -174,6 +183,7 @@ export function createScreen(container, poses) {
       const holdSec = (holdMs / 1000).toFixed(1);
       const where = rounds > 1 ? `동작 ${index} / ${count} · 반복 ${step.round} / ${rounds}` : `동작 ${index} / ${count}`;
       countText = h('p', { class: 'act-prompt', 'aria-live': 'polite', style: { padding: '0', color: 'var(--step-fg)', 'min-width': '2.5em' } }, '');
+      oldSpoken = false;
       oldNotice = message(OLD_HAND_TEXT, 'info');
       Object.assign(oldNotice.style, {
         ...HOLD_LAYER_STYLE,
@@ -189,26 +199,36 @@ export function createScreen(container, poses) {
         { class: 'gauge', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '0' },
         gaugeBar,
       );
+      closeCam();
+      cam = camBox(hand); // 오른쪽 내 손 캠 화면: 손이 카메라에 잘 보이는지 (2026-11-27 실물 테스트)
       area.innerHTML = '';
       area.append(
         h('div', { class: 'act-head' }, h('span', { class: 'act-progress' }, where)),
-        h(
-          'div',
-          { class: 'act-card act-card-row' },
-          h('span', { class: 'act-art act-art-lg' }, handIcon(step.pose, 58)),
+        // 왼쪽: 동작 안내 + 유지 게이지, 오른쪽: 내 손 캠 화면 (2026-11-27 A)
+        withCam(
           h(
             'div',
-            { style: { display: 'flex', 'flex-direction': 'column', gap: '6px', flex: '1 1 300px', 'min-width': '0' } },
-            h('p', { class: 'act-question', style: { 'font-size': '36px', 'line-height': '1.3' } }, sayOf(step)),
-            h('p', { class: 'act-text' }, `손모양: ${labelOf(step.pose)} — 로봇처럼 ${holdSec}초 동안 해 주세요.`),
+            { style: { display: 'flex', 'flex-direction': 'column', gap: '12px', flex: '1' } },
+            h(
+              'div',
+              { class: 'act-card act-card-row', style: { flex: '1' } },
+              h('span', { class: 'act-art act-art-lg' }, handIcon(step.pose, 58)),
+              h(
+                'div',
+                { style: { display: 'flex', 'flex-direction': 'column', gap: '6px', flex: '1 1 300px', 'min-width': '0' } },
+                h('p', { class: 'act-question', style: { 'font-size': '36px', 'line-height': '1.3' } }, sayOf(step)),
+                h('p', { class: 'act-text' }, `손모양: ${labelOf(step.pose)} — 로봇처럼 ${holdSec}초 동안 해 주세요.`),
+              ),
+              countText,
+            ),
+            h(
+              'div',
+              { style: HOLD_PANEL_STYLE },
+              (gaugeCard = h('div', { class: 'act-card', style: { ...HOLD_LAYER_STYLE, gap: '10px', padding: '20px 32px' } }, gauge, gaugeText)),
+              oldNotice,
+            ),
           ),
-          countText,
-        ),
-        h(
-          'div',
-          { style: HOLD_PANEL_STYLE },
-          (gaugeCard = h('div', { class: 'act-card', style: { ...HOLD_LAYER_STYLE, gap: '10px', padding: '20px 32px' } }, gauge, gaugeText)),
-          oldNotice,
+          cam,
         ),
         h(
           'div',
@@ -217,6 +237,7 @@ export function createScreen(container, poses) {
           button('건너뛰기', onSkip, { variant: 'secondary' }),
         ),
       );
+      speak(sayOf(step));
     },
 
     /**
@@ -234,26 +255,33 @@ export function createScreen(container, poses) {
       // 게이지 카드와 안내는 같은 칸에 겹쳐 있다. visibility 로 바꿔서 칸 높이가 변하지 않게 한다
       gaugeCard.style.visibility = showOld ? 'hidden' : 'visible';
       oldNotice.style.visibility = showOld ? 'visible' : 'hidden';
+      if (showOld && !oldSpoken) {
+        oldSpoken = true;
+        speak(OLD_HAND_TEXT);
+      }
     },
 
     /** 동작 사이 쉬는 시간: 어떻게 마쳤는지 + 다음 동작 안내. next 가 없으면 마지막 동작 */
     rest(method, next) {
       set(
         method === 'skipped'
-          ? message('건너뛰었어요. 괜찮아요.', 'info')
-          : message(`좋아요! (${METHOD_TEXT[method]})`, 'good'),
+          ? message(REST_SKIPPED_TEXT, 'info')
+          : message(`${REST_DONE_TEXT} (${METHOD_TEXT[method]})`, 'good'),
         next
           ? h('p', {}, `잠깐 쉬어요. 다음 동작: ${sayOf(next)}`)
           : h('p', {}, '마지막 동작이었어요.'),
       );
+      // 다음 동작 문구는 다음 동작 화면에서 읽으므로 여기서는 짧게만 읽는다 (쉬는 시간 2초)
+      speak(method === 'skipped' ? REST_SKIPPED_VOICE : REST_DONE_TEXT);
     },
 
     finish({ total, done, skipped, methods }) {
       set(
-        message('오늘 손운동을 함께 마쳤어요. 수고하셨어요!', 'good'),
+        message(FINISH_TEXT, 'good'),
         h('p', {}, `동작 ${total}개 중 ${done}개를 함께 했어요${skipped ? ` (건너뜀 ${skipped}개)` : ''}.`),
         h('p', { class: 'mock-status' }, `손 인식 ${methods.detected} · 버튼 ${methods.manual} · 건너뜀 ${methods.skipped}`),
       );
+      speak(FINISH_TEXT);
     },
 
     /**
@@ -284,6 +312,11 @@ export function createScreen(container, poses) {
           onChoose ? onceButton('다른 손운동 고르기', first(onChoose), { variant: 'secondary' }) : null,
         ),
       );
+    },
+
+    /** 화면을 떠날 때 (unmount): 내 손 캠 화면 끊기 */
+    close() {
+      closeCam();
     },
   };
 }

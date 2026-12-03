@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { voiceLines as step1VoiceLines, announceLine, recallLine, goodLine, summaryLine, QUESTIONS_PER_ROUND as STEP1_TOTAL } from './logic.js';
 import {
   CARD_NUMBERS,
   POSE_BY_NUMBER,
@@ -11,7 +12,23 @@ import {
   nextLength,
   summarizeRound,
   MAX_LENGTH_BY_DIFFICULTY,
+  QUESTIONS_PER_ROUND,
+  roundPlan,
+  maxTries,
+  MAX_TRIES,
 } from './logic.js';
+
+describe('maxTries (나의 시작 찾기는 한 번만)', () => {
+  it('평소에는 두 번, 나의 시작 찾기는 한 번 (다시 하기 없음)', () => {
+    expect(maxTries()).toBe(MAX_TRIES);
+    expect(maxTries(false)).toBe(2);
+    expect(maxTries(true)).toBe(1);
+  });
+
+  it('한 번만 도전해서 해내지 못하면 shown (함께 확인)', () => {
+    expect(questionStatus([false])).toBe('shown');
+  });
+});
 import poses from '../../data/poses.json';
 
 describe('숫자 ↔ 손모양', () => {
@@ -141,5 +158,35 @@ describe('summarizeRound', () => {
   });
   it('반응 시간이 하나도 없으면 null', () => {
     expect(summarizeRound([{ status: 'skipped', reactionMs: null }]).avgReactionMs).toBeNull();
+  });
+});
+
+describe('음성 문구 (#61)', () => {
+  it('화면에서 읽는 문구가 voiceLines 에 모두 들어 있다', () => {
+    const lines = step1VoiceLines();
+    for (let n = 1; n <= 5; n++) {
+      expect(lines).toContain(announceLine(n));
+      expect(lines).toContain(recallLine(n));
+    }
+    expect(lines).toContain(announceLine(3, 2));
+    expect(lines).toContain(goodLine(1));
+    expect(lines).toContain(goodLine(2));
+    expect(lines).toContain(summaryLine(STEP1_TOTAL));
+  });
+
+  it('로봇이 보여 줄 숫자 순서는 읽지 않는다 (숫자 개수만)', () => {
+    expect(announceLine(3)).toBe('이번에는 숫자 3개예요. 로봇을 잘 보고 기억해 주세요.');
+    expect(announceLine(3, 2)).toBe('같은 숫자를 한 번 더 보여 드릴게요. 로봇을 잘 보고 기억해 주세요.');
+  });
+});
+
+describe('roundPlan (나의 시작 찾기 짧은 판)', () => {
+  it('보통 회차는 5문제, 난이도별 첫 개수', () => {
+    expect(roundPlan('normal')).toEqual({ questions: QUESTIONS_PER_ROUND, length: 2 });
+    expect(roundPlan('hard', false)).toEqual({ questions: QUESTIONS_PER_ROUND, length: 3 });
+  });
+  it('나의 시작 찾기면 난이도와 관계없이 숫자 3개 한 문제', () => {
+    expect(roundPlan('easy', true)).toEqual({ questions: 1, length: 3 });
+    expect(roundPlan('hard', true)).toEqual({ questions: 1, length: 3 });
   });
 });

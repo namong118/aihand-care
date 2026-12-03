@@ -14,6 +14,7 @@ function fakeModule({ fail = null } = {}) {
         setPaused(on) {
           cam.paused = on;
         },
+        video: { srcObject: 'stream-1' }, // 미리 보기 시험용 (진짜 MediaStream 대신)
         onPose(cb) {
           listeners.add(cb);
           return () => listeners.delete(cb);
@@ -108,22 +109,14 @@ describe('손 인식 전환기', () => {
 });
 
 describe('손 인식 쉬기 (활동 화면이 아닐 때, 라즈베리파이 열 줄이기)', () => {
-  it('웹캠이 꺼져 있으면 늘 쉬는 중', () => {
-    const hand = createHand({ poses, loadWebcam: async () => ({}) });
-    expect(hand.isResting()).toBe(true);
-  });
-
   it('쉬기를 켜면 웹캠 인식이 멈추고, 끄면 다시 한다', async () => {
     const f = fakeModule();
     const hand = createHand({ poses, loadWebcam: f.load });
     await hand.startWebcam();
-    expect(hand.isResting()).toBe(false);
     hand.rest(true);
     expect(f.made.cam.paused).toBe(true);
-    expect(hand.isResting()).toBe(true);
     hand.rest(false);
     expect(f.made.cam.paused).toBe(false);
-    expect(hand.isResting()).toBe(false);
   });
 
   it('쉬는 중에 웹캠을 켜도 쉬는 상태를 따른다', async () => {
@@ -132,5 +125,48 @@ describe('손 인식 쉬기 (활동 화면이 아닐 때, 라즈베리파이 열
     hand.rest(true);
     await hand.startWebcam();
     expect(f.made.cam.paused).toBe(true);
+  });
+});
+
+describe('웹캠 미리 보기 (ctx.hand.preview)', () => {
+  const fakeVideo = () => ({ srcObject: null, play: vi.fn(() => Promise.resolve()) });
+
+  it('웹캠이 꺼져 있으면 영상 없이 onActive(false)', () => {
+    const hand = createHand({ poses, loadWebcam: async () => ({}) });
+    const video = fakeVideo();
+    const onActive = vi.fn();
+    hand.attachPreview(video, onActive);
+    expect(video.srcObject).toBeNull();
+    expect(onActive).toHaveBeenLastCalledWith(false);
+  });
+
+  it('웹캠을 켜면 같은 영상을 이어 주고, 끄면 뗀다', async () => {
+    const f = fakeModule();
+    const hand = createHand({ poses, loadWebcam: f.load });
+    const video = fakeVideo();
+    const onActive = vi.fn();
+    hand.attachPreview(video, onActive);
+
+    await hand.startWebcam();
+    expect(video.srcObject).toBe('stream-1');
+    expect(video.play).toHaveBeenCalled();
+    expect(onActive).toHaveBeenLastCalledWith(true);
+
+    f.made.cam.stop(null);
+    expect(video.srcObject).toBeNull();
+    expect(onActive).toHaveBeenLastCalledWith(false);
+  });
+
+  it('연결을 끊으면 더 따라가지 않는다', async () => {
+    const f = fakeModule();
+    const hand = createHand({ poses, loadWebcam: f.load });
+    const video = fakeVideo();
+    const onActive = vi.fn();
+    const detach = hand.attachPreview(video, onActive);
+    detach();
+    onActive.mockClear();
+    await hand.startWebcam();
+    expect(video.srcObject).toBeNull();
+    expect(onActive).not.toHaveBeenCalled();
   });
 });

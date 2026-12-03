@@ -19,6 +19,19 @@
   --ok-fg: #1d6b4c;
   --danger: #9b2c2c;
   --sun: #8a5a00;
+  --chip: #edf0f6;
+  /* 활동 색: s 뒤 숫자는 STEP 번호 (화면에는 번호를 쓰지 않는다) */
+  --s1-bg: #d7efe3;
+  --s1-fg: #1d6b4c;
+  --s2-bg: #faefcc;
+  --s2-fg: #7a5200;
+  --s3-bg: #e9e2f9;
+  --s3-fg: #5b3fa6;
+  --s4-bg: #dfe8fb;
+  --s4-fg: #2d4e9e;
+  --legend-bg: #edf0f6;
+  --legend-fg: #3b4560;
+  --tab-off: #dfe4ee;
   --radius: 18px;
   --font: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Noto Sans CJK KR', 'Malgun Gothic', system-ui, sans-serif;
   color-scheme: light;
@@ -43,6 +56,18 @@
     --ok-fg: #8fd9b6;
     --danger: #ffb4b4;
     --sun: #f2cf77;
+    --chip: #222d45;
+    --s1-bg: #1c3b2e;
+    --s1-fg: #8fd9b6;
+    --s2-bg: #3d3214;
+    --s2-fg: #f2cf77;
+    --s3-bg: #2e2650;
+    --s3-fg: #c7b4f5;
+    --s4-bg: #1f2d52;
+    --s4-fg: #a9c1f5;
+    --legend-bg: #222d45;
+    --legend-fg: #c2cbde;
+    --tab-off: #222d45;
     color-scheme: dark;
   }
 }
@@ -272,7 +297,12 @@ p {
 }
 
 .day {
+  width: 100%;
   min-height: 56px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   border-radius: 10px;
   display: flex;
   flex-direction: column;
@@ -288,6 +318,7 @@ p {
 
 .day.has {
   background: var(--has-bg);
+  cursor: pointer;
 }
 
 .day.has .dn {
@@ -302,6 +333,7 @@ p {
 .day .sp {
   font-size: 20px;
   line-height: 1.2;
+  white-space: nowrap;
 }
 
 .day .sp small {
@@ -321,4 +353,630 @@ p {
 
 .cal-foot b {
   color: var(--fg);
+}
+
+/* ---- 공통 작은 부품 ---- */
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.card-head h2,
+.card-head h3 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.sub-note {
+  font-size: 16px;
+  color: var(--muted);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* 탭 모양 버튼 줄 (첫 화면 탭, 손운동 루틴 탭): 회색 바탕 안에서 고른 칸만 흰 바탕·굵게 */
+.seg {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--chip);
+}
+
+.seg-btn {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--sub);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+  word-break: keep-all;
+  cursor: pointer;
+}
+
+.seg-btn[aria-selected='true'] {
+  background: var(--surface);
+  color: var(--fg);
+  font-weight: 800;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+/* 고르기 칩 (반응 시간 활동, 활동 화면 위 활동 줄): 고른 칩은 활동 색 바탕·테두리·굵게 */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* 활동 화면 위 활동 줄: 한 줄로 두고 옆으로 밀어서 본다 (목업과 같음) */
+.act-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.act-chips .chip {
+  flex: none;
+}
+
+.chip {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.chip[aria-pressed='true'] {
+  font-weight: 800;
+  border-width: 2px;
+}
+
+.chip.s1[aria-pressed='true'] { background: var(--s1-bg); border-color: var(--s1-fg); }
+.chip.s2[aria-pressed='true'] { background: var(--s2-bg); border-color: var(--s2-fg); }
+.chip.s3[aria-pressed='true'] { background: var(--s3-bg); border-color: var(--s3-fg); }
+.chip.s4[aria-pressed='true'] { background: var(--s4-bg); border-color: var(--s4-fg); }
+
+/* 알약 (손 움직임·생각·기억·집중): 스테이션 홈 카드와 같은 글자 */
+.pill {
+  font-size: 16px;
+  font-weight: 700;
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+
+.pill.s1 { background: var(--s1-bg); color: var(--s1-fg); }
+.pill.s2 { background: var(--s2-bg); color: var(--s2-fg); }
+.pill.s3 { background: var(--s3-bg); color: var(--s3-fg); }
+.pill.s4 { background: var(--s4-bg); color: var(--s4-fg); }
+
+.grid-line {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.t-axis {
+  fill: var(--muted);
+  font-size: 16px;
+}
+
+/* ---- 첫 화면: 오늘의 대화거리 + 탭 ---- */
+.talk {
+  gap: 6px;
+}
+
+.talk-text {
+  word-break: keep-all;
+}
+
+.ins {
+  gap: 10px;
+}
+
+.ins-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ins-line {
+  word-break: keep-all;
+}
+
+/* 활동별 한 횟수 (가로 막대, 코스 순서 고정) */
+.hbars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hbar {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.hb-track {
+  height: 14px;
+  border-radius: 7px;
+  background: var(--chip);
+  overflow: hidden;
+}
+
+.hb-track i {
+  display: block;
+  height: 100%;
+  border-radius: 7px;
+}
+
+.hbar b {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 반응 시간 꺾은선 */
+.trend {
+  position: relative;
+}
+
+.trend svg {
+  display: block;
+  overflow: visible;
+}
+
+.trend-line {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.trend-dot {
+  stroke-width: 2;
+}
+
+.trend .hit {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.trend .hit:focus-visible {
+  outline: none;
+  fill: var(--chip);
+  fill-opacity: 0.5;
+}
+
+.tip {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 10px));
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* 참여 리듬: 요일별 막대 (가장 많은 요일만 진하게) */
+.dows {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  height: 96px;
+}
+
+.dow-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.dow-wrap {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-bottom: 2px solid var(--line-strong);
+}
+
+.dow-bar {
+  display: block;
+  width: 50%;
+  max-width: 24px;
+  border-radius: 4px 4px 0 0;
+  background: var(--line-strong);
+}
+
+.dow-bar.top {
+  background: var(--accent);
+}
+
+.dow-lab {
+  font-size: 16px;
+  color: var(--sub);
+}
+
+.dow-lab.sun {
+  color: var(--sun);
+}
+
+/* ---- 회차 화면 (2026-11-29 대시보드 목업) ---- */
+.day-page {
+  gap: 12px;
+}
+
+/* 회차 탭: 고른 탭은 흰 바탕·굵은 글씨로 아래 회차 정보와 이어진다 (색만으로 알리지 않기) */
+.tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  margin-bottom: -12px;
+  padding: 0 4px;
+}
+
+.tab {
+  flex: none;
+  min-height: 52px;
+  padding: 0 18px;
+  border: 1px solid var(--line-strong);
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+  background: var(--tab-off);
+  color: var(--sub);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.tab[aria-selected='true'] {
+  background: var(--surface);
+  color: var(--fg);
+  font-weight: 800;
+  border-color: var(--surface);
+  position: relative;
+  z-index: 1;
+}
+
+.tabs + .info {
+  border-top-left-radius: 0;
+}
+
+/* 회차 정보: 이름은 노션 태그처럼 연한 무채색 둥근 바탕 */
+.info {
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 12px;
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: 8px 18px;
+  margin: 0;
+}
+
+.kv {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.kv dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.k {
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: var(--chip);
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.badge {
+  flex: none;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--sub);
+  font-size: 16px;
+}
+
+/* 응원 문구 */
+.cheer {
+  gap: 4px;
+}
+
+.cheer-title {
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.35;
+  word-break: keep-all;
+}
+
+.cheer-fact {
+  color: var(--sub);
+  word-break: keep-all;
+}
+
+.cheer-close {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* 방사형: 활동 이름 버튼(박스)만 색, 기록 글자는 박스 아래 */
+.radar-card {
+  gap: 4px;
+}
+
+.radar {
+  position: relative;
+  max-width: 400px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.radar svg {
+  display: block;
+}
+
+.radar-ring {
+  fill: none;
+  stroke: var(--line-strong);
+}
+
+.radar-shape {
+  fill: var(--accent);
+  fill-opacity: 0.18;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.radar-dot {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.r-label {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+  line-height: 1.25;
+}
+
+.r-name {
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 2px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.r-name.s1 { background: var(--s1-bg); border-color: var(--s1-fg); }
+.r-name.s2 { background: var(--s2-bg); border-color: var(--s2-fg); }
+.r-name.s3 { background: var(--s3-bg); border-color: var(--s3-fg); }
+.r-name.s4 { background: var(--s4-bg); border-color: var(--s4-fg); }
+
+.r-name.off {
+  display: flex;
+  align-items: center;
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 700;
+  cursor: default;
+}
+
+.r-label small {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--sub);
+}
+
+/* 활동 화면 */
+.act-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.act-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 22px;
+}
+
+.act-long {
+  font-weight: 700;
+  word-break: keep-all;
+}
+
+/* 막대 + 숫자 칸 (흰 블록 하나). 막대 칸과 숫자 칸은 같은 칸 나눔 (--n 칸, 사이 6px) */
+.sumblock {
+  gap: 6px;
+}
+
+.vchart {
+  padding-top: 6px;
+}
+
+.vplot {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 6px;
+  height: 120px;
+  border-bottom: 2px solid var(--line-strong);
+  /* 칸 너비와 막대 너비 (.vbar 와 같은 값) → 기준선을 첫 막대 왼쪽 끝 ~ 마지막 막대 오른쪽 끝까지만 */
+  --cw: calc((100% - 6px * (var(--n) - 1)) / var(--n));
+  --bw: min(calc(var(--cw) * 0.46), 40px);
+}
+
+.vref {
+  position: absolute;
+  top: 0;
+  left: calc((var(--cw) - var(--bw)) / 2);
+  right: calc((var(--cw) - var(--bw)) / 2);
+  border-top: 2px dashed var(--line-strong);
+  z-index: 1;
+}
+
+.vcol {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.vbar {
+  display: block;
+  width: 46%;
+  max-width: 40px;
+  border-radius: 4px 4px 0 0;
+  box-sizing: border-box;
+}
+
+/* 막대 모양: 색만으로 나누지 않는다 (꽉 참 / 테두리 / 빗금 / 옅은 회색) */
+.vbar.k-total {
+  background: var(--chip);
+  border: 2px solid var(--line-strong);
+  border-bottom: 0;
+}
+
+.vbar.k-skipped {
+  background: repeating-linear-gradient(45deg, var(--muted) 0 2px, var(--chip) 2px 6px);
+  border: 1px dashed var(--muted);
+  border-bottom: 0;
+}
+
+.s1 .vbar.k-done { background: var(--s1-fg); }
+.s2 .vbar.k-done { background: var(--s2-fg); }
+.s3 .vbar.k-done { background: var(--s3-fg); }
+.s4 .vbar.k-done { background: var(--s4-fg); }
+
+.s1 .vbar:is(.k-shown, .k-rest) { background: var(--s1-bg); border: 2px solid var(--s1-fg); border-bottom: 0; }
+.s2 .vbar:is(.k-shown, .k-rest) { background: var(--s2-bg); border: 2px solid var(--s2-fg); border-bottom: 0; }
+.s3 .vbar:is(.k-shown, .k-rest) { background: var(--s3-bg); border: 2px solid var(--s3-fg); border-bottom: 0; }
+.s4 .vbar:is(.k-shown, .k-rest) { background: var(--s4-bg); border: 2px solid var(--s4-fg); border-bottom: 0; }
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 6px;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 6px 4px;
+  border-radius: 12px;
+  background: var(--chip);
+  text-align: center;
+}
+
+.stat b {
+  font-size: 24px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat span {
+  font-size: 16px;
+  color: var(--sub);
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+/* 손운동 루틴 블록 */
+.routine {
+  gap: 8px;
+}
+
+.rt-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* 동작이 6개여도 한 줄에 들어가게: 칸을 나눠 갖고 손 그림은 좁게 */
+.motions {
+  display: flex;
+  gap: 4px;
+}
+
+.motion {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 16px;
+  letter-spacing: -0.04em;
+  color: var(--sub);
+  text-align: center;
+  word-break: keep-all;
+}
+
+.motion svg {
+  width: 30px;
+  height: 34px;
+}
+
+/* 함께 해 볼 거리 */
+.idea {
+  gap: 4px;
+}
+
+.idea h3 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--muted);
+}
+
+.idea-main {
+  font-weight: 700;
+  word-break: keep-all;
+}
+
+.idea-how {
+  color: var(--sub);
+  word-break: keep-all;
 }

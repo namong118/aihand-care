@@ -1,6 +1,6 @@
 // STEP 1 숫자 기억: logic 과 screen 을 연결한다. core 는 import 하지 않고 ctx 만 쓴다.
 //
-// 한 회차 = 5문제. 문제 하나의 흐름:
+// 한 회차 = 5문제 (나의 시작 찾기 짧은 판은 숫자 3개 한 문제). 문제 하나의 흐름:
 //   "이번에는 숫자 N개" 안내 →
 //   로봇이 숫자를 손가락으로 차례로 보여줌 → 손 내림(REST)
 //   → 사용자가 숫자 카드를 같은 순서로 하나씩 보여줌 (화면 숫자 버튼도 됨, 건너뛰기 가능) → 판정
@@ -11,10 +11,9 @@
 
 import {
   CARD_NUMBERS,
-  QUESTIONS_PER_ROUND,
-  MAX_TRIES,
+  roundPlan,
+  maxTries,
   poseForNumber,
-  sequenceLength,
   makeSequence,
   judgeSequence,
   questionStatus,
@@ -22,6 +21,7 @@ import {
   summarizeRound,
 } from './logic.js';
 import { createScreen } from './screen.js';
+import { stopSpeaking } from '../../ui/voice.js';
 
 const ID = 'step1-memory';
 
@@ -31,8 +31,13 @@ const isSlow = (ctx) => ctx.settings.speed === 'SLOW';
 
 /** 숫자 하나를 보여준 뒤 기억할 시간 */
 const showGapMs = (ctx) => (isSlow(ctx) ? 1500 : 800);
-/** 로봇이 보여 주기 전에 "숫자 N개" 안내를 보여 주는 시간 */
+/** 로봇이 보여 주기 전에 "숫자 N개" 안내를 보여 주는 시간 (안내 음성이 더 길면 음성이 끝날 때까지) */
 const announceMs = (ctx) => (isSlow(ctx) ? 3000 : 2000);
+/**
+ * 안내 음성을 기다리는 최대 시간. 음성(약 4.8초, 다시 할 때 5.8초)이 끝난 뒤에 로봇이 숫자를 보여 주게 하되,
+ * 소리가 막혀 끝 소식이 오지 않아도 멈추지 않게 (#153 리뷰: 로봇이 보여 주는 동안 음성이 겹쳐 기억에 방해)
+ */
+const ANNOUNCE_VOICE_MAX_MS = 8000;
 /** 칭찬을 보여 준 뒤 다음 문제로 넘어가기 전 쉬는 시간 */
 const restMs = (ctx) => (isSlow(ctx) ? 2000 : 1200);
 
@@ -73,7 +78,7 @@ function pickOne(screen, s, view) {
     screen.recall(
       view,
       (number) => finish({ number, via: 'button' }),
-      () => finish({ restart: true }),
+      s.noRestart ? null : () => finish({ restart: true }),
       () => finish({ skip: true }),
     );
   });
@@ -131,11 +136,13 @@ async function playQuestion(ctx, screen, s, count, index, total) {
   const attempts = []; // 기록용: 도전마다 보여 준 숫자, 입력 방법, 자리까지 맞은 개수
   let reactionMs = null; // 첫 도전에서 숫자 하나 입력에 걸린 평균 시간
   let skipped = false;
+  const tryCount = maxTries(ctx.settings.findStart); // 나의 시작 찾기는 한 번만 (다시 하기 없음)
 
-  for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
+  for (let attempt = 1; attempt <= tryCount; attempt++) {
     // 0) 이번에 몇 개를 기억할지 먼저 알려 주기
-    screen.announce({ ...progress, count, attempt });
-    await wait(announceMs(ctx));
+    //    안내 시간과 안내 음성 중 늦게 끝나는 쪽까지 기다린다 (음성이 로봇의 숫자 보여 주기와 겹치지 않게)
+    const spoken = screen.announce({ ...progress, count, attempt });
+    await Promise.all([wait(announceMs(ctx)), Promise.race([spoken, wait(ANNOUNCE_VOICE_MAX_MS)])]);
     if (!s.alive) return null;
 
     // 1) 로봇이 보여 주기 (다시 할 때도 같은 순서를 다시 보여 준다)
@@ -165,7 +172,7 @@ async function playQuestion(ctx, screen, s, count, index, total) {
       break;
     }
 
-    if (attempt < MAX_TRIES) {
+    if (attempt < tryCount) {
       // 처음 해내지 못함: 준비되면 "다시 보기" → 로봇이 같은 순서를 한 번 더 보여 준다
       const again = waitClick(s, (onAgain) => screen.retry({ given: answer.given }, onAgain));
       await robot(ctx.robot.react('retry'));
@@ -173,7 +180,7 @@ async function playQuestion(ctx, screen, s, count, index, total) {
       continue;
     }
 
-    // 두 번째도 해내지 못함: 순서를 함께 확인한다
+    // 두 번째도(나의 시작 찾기는 처음에) 해내지 못함: 순서를 함께 확인한다
     await robot(ctx.robot.react('retry'));
     if (!s.alive) return null;
     const next = waitClick(s, (onNext) =>
@@ -195,9 +202,10 @@ async function playRound(ctx, screen, s) {
   if (!s.alive) return;
 
   const items = [];
-  let count = sequenceLength(difficulty);
-  for (let i = 1; i <= QUESTIONS_PER_ROUND; i++) {
-    const item = await playQuestion(ctx, screen, s, count, i, QUESTIONS_PER_ROUND);
+  const plan = roundPlan(difficulty, ctx.settings.findStart);
+  let count = plan.length;
+  for (let i = 1; i <= plan.questions; i++) {
+    const item = await playQuestion(ctx, screen, s, count, i, plan.questions);
     if (!item) return; // 화면이 닫힘: 끝까지 하지 않은 회차는 기록하지 않는다
     items.push(item);
     count = nextLength(count, item.status, difficulty);
@@ -233,7 +241,8 @@ export default {
 
   mount(container, ctx) {
     // pending: 숫자 입력을 기다리는 중이면 그 입력을 끝내는 함수, click: 화면 버튼을 기다리는 중이면 그 resolve
-    session = { alive: true, pending: null, click: null, offNumber: null };
+    // noRestart: 나의 시작 찾기는 "처음부터 다시" 버튼을 보여 주지 않는다 (다시 하기 없음)
+    session = { alive: true, pending: null, click: null, offNumber: null, noRestart: Boolean(ctx.settings.findStart) };
     const s = session;
 
     // 숫자 카드 구독은 시작할 때 한 번. 구독하면 core 가 WonderCam 을 숫자 모드로 바꾸기 시작한다.
@@ -241,15 +250,16 @@ export default {
     s.offNumber = ctx.card.onNumber(({ number }) => s.pending?.({ number, via: 'card' }));
 
     const screen = createScreen(container);
-    screen.intro({ total: QUESTIONS_PER_ROUND, count: sequenceLength(ctx.settings.difficulty) }, () =>
-      start(ctx, screen, s),
-    );
+    // 나의 시작 찾기(ctx.settings.findStart)면 짧은 판: 숫자 3개 한 문제 (logic.js roundPlan)
+    const plan = roundPlan(ctx.settings.difficulty, ctx.settings.findStart);
+    screen.intro({ total: plan.questions, count: plan.length }, () => start(ctx, screen, s));
   },
 
   unmount() {
     if (!session) return;
     const s = session;
     s.alive = false;
+    stopSpeaking();
     s.pending?.(null);
     s.click?.(false); // 버튼을 기다리던 흐름도 끝낸다
     s.offNumber?.();
