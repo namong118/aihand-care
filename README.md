@@ -53,7 +53,8 @@ flowchart TB
 
   CAM["웹캠 (C270)"] --> HAND
   ROBOT -- "USB 시리얼 115200" --> MB
-  MB -- "카드 · 숫자 · 얼굴 값" --> CARD
+  MB -- "DONE · 카드 · 숫자 · 얼굴 값" --> ROBOT
+  ROBOT -- "카드 값" --> CARD
   GUARD -- "인터넷이 되면" --> SB["Supabase<br/>userId · 요약만"]
   SB --> PWA["보호자 폰 앱 (PWA)<br/>guardian/phone/"]
 
