@@ -20,12 +20,13 @@ import {
   monthRange,
   dayTitle,
   coursesOn,
+  reportTitle,
 } from './logic.js';
 import routines from '../../data/routines.json';
 import { demoSummaries, DEMO_NAME } from './demo.js';
 import { hasApi, fetchSummaries } from './api.js';
 import { loadConnection, saveConnection, clearConnection } from './store.js';
-import { renderConnect, renderHome, renderSettings, renderDay } from './screen.js';
+import { renderConnect, renderHome, renderSettings, renderDay, renderReport } from './screen.js';
 
 const TAG = '[보호자 앱]';
 const REFRESH_AFTER_MS = 60 * 1000; // 앱으로 돌아왔을 때 1분이 지났으면 새로 불러오기
@@ -36,6 +37,7 @@ const today = () => localDate(new Date().toISOString());
 const state = {
   view: 'home', // 'connect' | 'home' | 'settings' | 'day'
   day: null, // 회차 화면의 날짜 'YYYY-MM-DD'
+  picking: false, // 첫 화면에서 보고서 만들 날짜를 고르는 중
   tab: 0, // 회차 탭 (그날 몇 번째 코스)
   open: null, // 회차 화면에서 연 활동 id (null 이면 회차 첫 화면)
   routine: null, // 손운동 활동 화면에서 고른 루틴 id
@@ -59,7 +61,7 @@ function clearHash() {
 
 function start() {
   const parsed = parseHash(location.hash);
-  Object.assign(state, { view: 'home', day: null, tab: 0, open: null, routine: null, notice: '', saved: false, connectError: '', month: monthOf(today()), loadedAt: null });
+  Object.assign(state, { view: 'home', day: null, tab: 0, open: null, routine: null, picking: false, notice: '', saved: false, connectError: '', month: monthOf(today()), loadedAt: null });
 
   state.demo = parsed.kind === 'demo';
   if (state.demo) {
@@ -144,6 +146,89 @@ function closeDay() {
   render();
 }
 
+const APP_TITLE = document.title;
+
+// 보고서는 화면에 따로 띄우지 않는다: 보이지 않는 칸(#print-root)에 그려 두고 인쇄할 때만 그것을 쓴다
+// (phone.css @media print). 그래서 보던 화면(달력·회차 화면) 위에 인쇄 창만 뜬다
+const printRoot = document.createElement('div');
+printRoot.id = 'print-root';
+document.body.append(printRoot);
+
+/**
+ * 날짜별 보고서 인쇄 (첫 화면 날짜 고르기, 회차 화면 "보고서 받기") → 인쇄 창에서 "PDF로 저장".
+ * 문서 제목을 보고서 이름으로 바꿔 PDF 파일 이름이 되게 하고, 인쇄가 끝나면 되돌린다
+ */
+function printReport(date) {
+  renderReport(printRoot, {
+    name: state.conn?.name ?? '',
+    date,
+    courses: coursesOn(state.summaries, date),
+    routines,
+    createdAt: today(),
+    demo: state.demo, // 예시 화면(#demo)이면 보고서에 "예시(가상 인물)" 표시
+  });
+  document.title = reportTitle(state.conn?.name, date, state.demo);
+  printing = true;
+  // 인쇄 창 뒤에 깔리는 안내. 카카오톡 안 브라우저처럼 print() 가 아무 일도 안 하는 곳에서는 이 안내가 그대로 보인다 (#176 리뷰)
+  showToast('인쇄 창을 열어요', PRINT_HELP);
+  // 그린 다음에 연다 (바로 부르면 빈 종이가 인쇄될 수 있다)
+  setTimeout(() => {
+    try {
+      window.print();
+    } catch (err) {
+      console.warn(`${TAG} 인쇄 창을 열지 못했어요`, err);
+    }
+  }, 100);
+}
+
+let printing = false; // 보고서 인쇄 창이 열려 있는 중 (끝났을 때 한 번만 알림)
+const PRINT_HELP = "인쇄 창이 뜨면 'PDF로 저장'을 고르세요. 안 뜨면 Chrome·Safari에서 열어 주세요."
+
+/**
+ * 인쇄 창이 닫히면: 문서 제목을 되돌리고 위쪽 알림을 띄운다.
+ * 브라우저는 저장했는지 취소했는지 알려 주지 않아서, 알림은 두 경우 모두 맞는 말로 쓴다
+ *
+ * 인쇄 칸(printRoot)은 비우지 않는다: 안드로이드 Chrome·삼성 인터넷·iOS 는 인쇄 창이 떠 있는 동안
+ * afterprint 를 먼저 보내는 경우가 있어서, 여기서 비우면 빈 PDF 가 나올 수 있다 (#176 리뷰).
+ * 인쇄 칸은 화면에서 늘 숨겨져 있고(phone.css), 다음 printReport 가 새 보고서로 덮어쓴다
+ */
+function finishPrint() {
+  if (!printing) return;
+  printing = false;
+  document.title = APP_TITLE;
+  // 저장·취소를 알 수 없으니 두 경우 모두 맞는 말로 (완료라고 단정하지 않는다)
+  showToast('보고서 인쇄 창을 닫았어요', 'PDF로 저장했다면 "파일" 앱이나 다운로드에서 볼 수 있어요. 저장하지 않았다면 "보고서 받기"를 다시 눌러 주세요.');
+}
+
+window.addEventListener('afterprint', finishPrint);
+// afterprint 를 보내지 않는 브라우저를 위해 인쇄 모양이 풀릴 때도 본다
+window.matchMedia?.('print').addEventListener?.('change', (e) => {
+  if (!e.matches) finishPrint();
+});
+
+// 위쪽 알림 (몇 초 뒤 사라짐). 화면 읽기 프로그램도 읽도록 role=status
+const toast = document.createElement('div');
+toast.className = 'toast';
+toast.setAttribute('role', 'status');
+toast.hidden = true;
+document.body.append(toast);
+let toastTimer = null;
+
+function showToast(title, sub = '') {
+  toast.replaceChildren();
+  const t = document.createElement('b');
+  t.textContent = title;
+  toast.append(t);
+  if (sub) {
+    const p = document.createElement('span');
+    p.textContent = sub;
+    toast.append(p);
+  }
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (toast.hidden = true), 6000); // 두 줄 안내라 조금 길게
+}
+
 /**
  * 회차 화면에서 활동 열기·닫기 (null = 회차 첫 화면으로).
  * 처음 열 때만 기록을 쌓아 휴대폰 뒤로 가기로 회차 첫 화면에 돌아오게 하고, 활동끼리 옮길 때는 바꿔 쓴다
@@ -192,6 +277,7 @@ function render() {
         if (focus) document.getElementById(`tab-${i}`)?.focus();
       },
       onOpen: openActivity,
+      onReport: () => printReport(state.day),
       onRoutine: (id) => {
         state.routine = id;
         render();
@@ -281,13 +367,27 @@ function render() {
       state.notice = '';
       refresh();
     },
+    picking: state.picking,
+    onPickStart: () => {
+      state.picking = true;
+      render();
+    },
+    onPickCancel: () => {
+      state.picking = false;
+      render();
+    },
     onOpenDay: (date) => {
       state.month = monthOf(date);
-      openDay(date);
+      if (state.picking) {
+        state.picking = false;
+        render();
+        printReport(date);
+      } else openDay(date);
     },
     onSettings: () => {
       state.view = 'settings';
       state.saved = false;
+      state.picking = false; // 날짜 고르기 중에 설정으로 가면 끄기 (돌아왔을 때 고르기가 켜진 채 남지 않게)
       render();
     },
     onExitDemo: () => {

@@ -39,6 +39,9 @@ const COURSES = [
 
 const PROGRAMS = ['step4-coach', 'step2-rps', 'step1-memory', 'step3-stroop']; // 코스 순서
 
+// 활동별 난이도 (그분의 시작 단계, docs/course.md 4번). 손운동은 난이도가 없어서 null. 자동으로 올리지 않아서 모든 회차에 같다
+const DIFFICULTY = { 'step4-coach': null, 'step2-rps': 'normal', 'step1-memory': 'easy', 'step3-stroop': 'easy' };
+
 /** 'YYYY-MM-DD' 에서 n일 전 */
 function daysBefore(date, n) {
   const [y, m, d] = date.split('-').map(Number);
@@ -46,7 +49,7 @@ function daysBefore(date, n) {
 }
 
 function activity(order, program, a) {
-  const base = { order, program, rounds: 0, total: 0, done: 0, skipped: 0, avgReactionMs: null, outcomes: null, routines: null };
+  const base = { order, program, rounds: 0, total: 0, done: 0, skipped: 0, avgReactionMs: null, outcomes: null, routines: null, difficulty: DIFFICULTY[program] };
   if (a === 'skip') return { ...base, status: 'skipped' };
   if (a === 'none') return { ...base, status: 'notPlayed' };
   const played = { ...base, status: 'played', rounds: a.rounds ?? 1, avgReactionMs: a.rt };
@@ -86,8 +89,7 @@ export function demoSummaries(today) {
       startedAt,
       endedAt: new Date(start.getTime() + minutes * 60000).toISOString(),
       finished,
-      // 난이도·진행 속도: 실제 요약에는 아직 없다 (logic.js courseInfo). 예시 화면에서 칸 모양을 보려고 넣은 값
-      settings: { difficulty: 'easy', speed: 'NORMAL' },
+      speed: 'NORMAL',
       activities: acts.map((a, i) => activity(i + 1, PROGRAMS[i], a)),
     };
   }).reverse();

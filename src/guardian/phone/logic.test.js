@@ -27,6 +27,8 @@ import {
   durationMinutes,
   orderedActivities,
   courseInfo,
+  difficultyText,
+  sharedDifficulty,
   cheerText,
   radarData,
   radarValue,
@@ -45,6 +47,7 @@ import {
   reactionByDate,
   shortDate,
   REACTION_NOTE,
+  reportTitle,
 } from './logic.js';
 import { pairingUrl } from '../logic.js';
 import { demoSummaries } from './demo.js';
@@ -350,17 +353,52 @@ describe('회차 정보 칸', () => {
     ]);
   });
 
-  it('난이도·진행 속도는 값이 있을 때만 (지금 실제 요약에는 없다)', () => {
-    const c = { ...course('2026-11-13', '10:05', []), settings: { difficulty: 'easy', speed: 'NORMAL' } };
-    expect(courseInfo(c).slice(2)).toEqual([
+  it('진행 속도는 summary.speed, 값이 없거나 모르는 값이면 뺀다', () => {
+    const c = course('2026-11-13', '10:05', []);
+    expect(courseInfo({ ...c, speed: 'SLOW' }).slice(2)).toEqual([{ label: '진행 속도', value: '천천히' }]);
+    expect(courseInfo({ ...c, speed: null }).map((r) => r.label)).toEqual(['시작 시간', '걸린 시간']);
+    expect(courseInfo({ ...c, speed: 'weird' }).map((r) => r.label)).toEqual(['시작 시간', '걸린 시간']);
+  });
+
+  it('난이도는 모든 활동이 같을 때만 회차 정보에 한 번 (손운동 null은 빼고 견줌)', () => {
+    const acts = (d2, d1, d3) => [
+      { order: 1, program: 'step4-coach', difficulty: null },
+      { order: 2, program: 'step2-rps', difficulty: d2 },
+      { order: 3, program: 'step1-memory', difficulty: d1 },
+      { order: 4, program: 'step3-stroop', difficulty: d3 },
+    ];
+    const c = { ...course('2026-11-13', '10:05', []), speed: 'NORMAL' };
+    expect(courseInfo({ ...c, activities: acts('easy', 'easy', 'easy') }).slice(2)).toEqual([
       { label: '난이도', value: '쉬움' },
       { label: '진행 속도', value: '보통' },
     ]);
-    expect(courseInfo({ ...c, settings: { difficulty: 'weird' } }).map((r) => r.label)).toEqual(['시작 시간', '걸린 시간']);
+    expect(courseInfo({ ...c, activities: acts('normal', 'easy', 'easy') }).map((r) => r.label)).not.toContain('난이도');
+    expect(courseInfo({ ...c, activities: acts(null, null, null) }).map((r) => r.label)).not.toContain('난이도');
+  });
+});
+
+describe('난이도 글자', () => {
+  it('활동 하나: easy·normal·hard → 쉬움·보통·어려움, 없거나 모르는 값은 null', () => {
+    expect(difficultyText({ difficulty: 'easy' })).toBe('쉬움');
+    expect(difficultyText({ difficulty: 'normal' })).toBe('보통');
+    expect(difficultyText({ difficulty: 'hard' })).toBe('어려움');
+    expect(difficultyText({ difficulty: null })).toBe(null);
+    expect(difficultyText({})).toBe(null);
+    expect(difficultyText({ difficulty: 'weird' })).toBe(null);
   });
 
-  it('예시 데이터(#demo)에는 난이도·진행 속도가 있다', () => {
-    expect(courseInfo(demoSummaries('2026-11-18')[0]).map((r) => r.label)).toEqual(['시작 시간', '걸린 시간', '난이도', '진행 속도']);
+  it('모두 같으면 그 글자: 난이도 없는 활동은 빼고 견주고, 하나도 없으면 null', () => {
+    const s = (...ds) => ({ activities: ds.map((difficulty) => ({ difficulty })) });
+    expect(sharedDifficulty(s(null, 'hard', 'hard'))).toBe('어려움');
+    expect(sharedDifficulty(s('easy', 'hard'))).toBe(null);
+    expect(sharedDifficulty(s(null, null))).toBe(null);
+    expect(sharedDifficulty({})).toBe(null);
+  });
+
+  it('예시 데이터(#demo): 활동마다 난이도가 섞여 있어서 회차 정보에는 진행 속도만', () => {
+    const d = demoSummaries('2026-11-18')[0];
+    expect(courseInfo(d).map((r) => r.label)).toEqual(['시작 시간', '걸린 시간', '진행 속도']);
+    expect(orderedActivities(d).map(difficultyText)).toEqual([null, '보통', '쉬움', '쉬움']);
   });
 });
 
@@ -610,5 +648,18 @@ describe('첫 화면: 좋아하시는 활동 · 참여 리듬 · 반응 시간',
     expect(talkTopic(demo, TODAY, ROUTINES, nameOf)).toBeTruthy();
     expect(favorites(demo, TODAY, PROGRAMS).counts).toHaveLength(4);
     expect(rhythm(demo, TODAY).top.length).toBeGreaterThan(0);
+  });
+});
+
+describe('보고서', () => {
+  it('파일 이름 = 앱 이름 + 날짜 + 호칭, 파일 이름에 못 쓰는 글자는 뺀다', () => {
+    expect(reportTitle('순자 님', '2026-11-24')).toBe('손잇다 활동 기록 2026-11-24 순자 님');
+    expect(reportTitle('', '2026-11-24')).toBe('손잇다 활동 기록 2026-11-24');
+    expect(reportTitle('엄마/아빠', '2026-11-24')).toBe('손잇다 활동 기록 2026-11-24 엄마아빠');
+  });
+
+  it('예시 화면(#demo)에서 만든 보고서는 파일 이름에 (예시)', () => {
+    expect(reportTitle('순자 님', '2026-11-24', true)).toBe('손잇다 활동 기록 (예시) 2026-11-24 순자 님');
+    expect(reportTitle('순자 님', '2026-11-24', false)).toBe('손잇다 활동 기록 2026-11-24 순자 님');
   });
 });

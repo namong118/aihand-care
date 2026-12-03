@@ -258,10 +258,24 @@ export function orderedActivities(summary) {
 export const DIFFICULTY_TEXT = { easy: '쉬움', normal: '보통', hard: '어려움' };
 export const SPEED_TEXT = { NORMAL: '보통', SLOW: '천천히' };
 
+/** 활동 하나의 난이도 글자 (activities[].difficulty, docs/course.md 4번). 손운동·예전 코스·모르는 값은 null */
+export function difficultyText(activity) {
+  return DIFFICULTY_TEXT[activity?.difficulty] ?? null;
+}
+
 /**
- * 회차 정보 칸 [{ label, value }]: 시작 시간, 걸린 시간, (값이 있을 때만) 난이도·진행 속도.
- * 난이도·진행 속도는 아직 코스 요약에 없다 (docs/course.md 4번). 요약 형식에 더해지면 보인다.
- * 칸 이름 summary.settings = { difficulty, speed } 는 임시 (요약 형식을 늘릴 때 같은 이름으로 맞춘다). 예시 화면(#demo)에만 지금 들어 있다
+ * 모든 활동의 난이도가 같으면 그 글자, 아니면 null.
+ * 난이도가 없는 활동(손운동, 예전 코스)은 빼고 견준다. 난이도가 있는 활동이 하나도 없으면 null
+ */
+export function sharedDifficulty(summary) {
+  const texts = new Set((summary.activities ?? []).map(difficultyText).filter(Boolean));
+  return texts.size === 1 ? [...texts][0] : null;
+}
+
+/**
+ * 회차 정보 칸 [{ label, value }]: 시작 시간, 걸린 시간, 난이도, 진행 속도.
+ * 난이도: 활동마다 다를 수 있어서 모두 같을 때만 여기 한 번 (다르면 활동 화면에서만). 진행 속도(summary.speed): 코스에 하나.
+ * 값이 없으면 그 칸은 뺀다
  */
 export function courseInfo(summary) {
   const rows = [];
@@ -269,9 +283,9 @@ export function courseInfo(summary) {
   if (start) rows.push({ label: '시작 시간', value: start });
   const minutes = durationMinutes(summary);
   if (minutes) rows.push({ label: '걸린 시간', value: `${minutes}분` });
-  const difficulty = DIFFICULTY_TEXT[summary.settings?.difficulty];
+  const difficulty = sharedDifficulty(summary);
   if (difficulty) rows.push({ label: '난이도', value: difficulty });
-  const speed = SPEED_TEXT[summary.settings?.speed];
+  const speed = SPEED_TEXT[summary.speed];
   if (speed) rows.push({ label: '진행 속도', value: speed });
   return rows;
 }
@@ -569,3 +583,13 @@ export function shortDate(date) {
   return `${m}/${d}`;
 }
 
+
+/**
+ * 보고서 파일 이름 (인쇄 → PDF로 저장할 때 브라우저가 문서 제목을 파일 이름으로 쓴다).
+ * '손잇다 활동 기록 2026-11-24 순자 님'. 파일 이름에 쓸 수 없는 글자는 뺀다.
+ * demo(예시 화면 #demo)면 '손잇다 활동 기록 (예시) …' — 가상 인물 기록이 실제 기록처럼 돌아다니지 않게
+ */
+export function reportTitle(name, date, demo = false) {
+  const who = cleanDisplayName(name).replace(/[\\/:*?"<>|]/g, '');
+  return `손잇다 활동 기록${demo ? ' (예시)' : ''} ${date}${who ? ` ${who}` : ''}`;
+}
