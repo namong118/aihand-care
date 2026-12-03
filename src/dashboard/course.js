@@ -4,7 +4,7 @@
 // 결과는 "활동 기록"으로만 보여 준다. 점수·비율처럼 평가로 보이는 말은 쓰지 않는다.
 
 import { h, button, message } from '../ui/components.js';
-import { pageHead, pageCard, pageTile, pageActions, headButton } from '../ui/page.js';
+import { pageHead, pageTile, pageActions, headButton } from '../ui/page.js';
 import { findProgramInfo } from './catalog.js';
 import { levelText } from './find-start.js';
 
@@ -254,11 +254,10 @@ function dateText(date) {
  * @param o.who        지금 하시는 분 (#82)
  * @param o.challenges 이어서 해 볼 도전 활동 [{ id, name, level }] (level: 그분의 도전 단계 1·2·3, 단계가 없는 활동(공 주고받기)은 null). 없으면 칸을 그리지 않는다
  * @param o.onChallenge (id) => 그 도전 활동 열기 (그분의 단계로, docs/decisions.md 3번)
- * @param o.greeting   "로봇의 오늘의 한마디" 칸에 보여 줄 인사 (greeting-logic.js 의 pickGreeting). 없으면 칸을 그리지 않는다
  * @param o.onHome     "처음으로"
  * @param o.onResults  "활동 기록 보기"
  */
-export function renderCourseSummary(container, { summary, who, greeting = null, challenges = [], onChallenge, onHome, onResults }) {
+export function renderCourseSummary(container, { summary, who, challenges = [], onChallenge, onHome, onResults }) {
   const playedAll = summary.activities.every((a) => a.status === 'played');
   container.innerHTML = '';
   container.append(
@@ -283,10 +282,6 @@ export function renderCourseSummary(container, { summary, who, greeting = null, 
           ),
         ),
       ),
-      // 오늘의 한마디: 미리 써 둔 따뜻한 인사 중 하나 (음성으로도 읽는다)
-      greeting
-        ? pageCard('로봇의 오늘의 한마디', h('p', { style: { margin: '0', 'font-size': '26px', 'line-height': '1.5' } }, greeting))
-        : null,
       // 도전 활동은 코스에 넣지 않는다. 코스를 마친 뒤 원하시면 그분의 단계로 이어서 해 본다
       challenges.length > 0 && onChallenge
         ? h(
