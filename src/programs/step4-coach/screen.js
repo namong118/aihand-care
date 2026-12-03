@@ -14,15 +14,6 @@ const METHOD_TEXT = {
 };
 
 /**
- * 게이지 카드와 미리 든 손 안내를 같은 칸에 겹쳐 두고 하나만 보이게 한다 (#101).
- * 안내가 따로 줄을 차지하면 뜰 때 "따라 했어요/건너뛰기" 버튼이 화면 밖으로 밀렸다.
- * 칸 높이는 둘 중 큰 쪽(게이지 카드)으로 정해지고, visibility 로만 바꾸므로 높이가 변하지 않는다.
- * 미리 든 손일 때는 게이지가 어차피 차지 않으니 그 자리에 안내를 보여 준다.
- */
-const HOLD_PANEL_STYLE = { display: 'grid' };
-const HOLD_LAYER_STYLE = { 'grid-area': '1 / 1' };
-
-/**
  * 루틴 카드 배치: 항상 2열 (루틴 4개면 2×2). 300px 보다 좁아지는 화면에서만 1열.
  * 홈 카드(home-grid)는 카드 최소 폭이 460px 라서, 로봇이 Mock 일 때 오른쪽에 가상 로봇손 칸이 붙으면
  * 활동 화면 폭이 좁아져 1열(1×4)이 된다. 카드 최소 폭을 "폭의 절반"으로 잡아 그때도 2열이 되게 한다.
@@ -82,8 +73,8 @@ export function createScreen(container, poses, hand = null) {
   let gaugeBar = null;
   let gaugeText = null;
   let countText = null;
+  let footText = null; // 동작 화면 아래 안내 한 줄. 미리 든 손 안내가 뜨면 그 자리에 바꿔 보여 준다
   let oldNotice = null;
-  let gaugeCard = null;
   let oldSpoken = false; // 이번 동작에서 미리 든 손 안내를 읽었는지 (동작마다 한 번만 읽는다)
   let cam = null; // 동작 화면의 내 손 캠 화면 (화면을 바꾸면 끊는다)
 
@@ -98,8 +89,8 @@ export function createScreen(container, poses, hand = null) {
     gaugeBar = null;
     gaugeText = null;
     countText = null;
+    footText = null;
     oldNotice = null;
-    gaugeCard = null;
     area.append(...children.flat().filter(Boolean));
   }
 
@@ -186,14 +177,11 @@ export function createScreen(container, poses, hand = null) {
       const where = rounds > 1 ? `동작 ${index} / ${count} · 반복 ${step.round} / ${rounds}` : `동작 ${index} / ${count}`;
       countText = h('p', { class: 'act-prompt', 'aria-live': 'polite', style: { padding: '0', color: 'var(--step-fg)', 'min-width': '2.5em' } }, '');
       oldSpoken = false;
-      oldNotice = message(OLD_HAND_TEXT, 'info');
-      Object.assign(oldNotice.style, {
-        ...HOLD_LAYER_STYLE,
-        margin: '0',
-        display: 'flex',
-        'align-items': 'center',
-        visibility: 'hidden',
-      });
+      // 아래 줄 모양은 STEP 1·2와 같게: 왼쪽 안내 한 줄 + 오른쪽 버튼 (docs/ui-classes.md act-foot).
+      // 미리 든 손 안내는 STEP 2 손 인식 안내처럼 안내 한 줄 자리에 노란 글상자로 바꿔 보여 준다.
+      // 같은 줄 안에서 바뀌고 줄 높이는 버튼(64px)이 정하므로, 안내가 떠도 버튼 위치가 변하지 않는다 (#101)
+      footText = h('p', { class: 'act-foot-text' }, '로봇을 보면서 따라 해 주세요. 손 인식이 안 되면 "따라 했어요"를 눌러 주세요.');
+      oldNotice = h('p', { class: 'msg msg-retry act-foot-notice', 'aria-live': 'polite', hidden: true }, `↻ ${OLD_HAND_TEXT}`);
       gaugeBar = h('div', { class: 'gauge-fill' });
       // act-label 기본은 18px 라서 고령자 UX 기준(24px 이상)으로 올린다 (STEP 2 "손이 안 보여요"와 같은 방식)
       gaugeText = h('span', { class: 'act-label', style: { 'font-size': '24px' } }, `유지: 0.0 / ${holdSec}초`);
@@ -220,22 +208,20 @@ export function createScreen(container, poses, hand = null) {
                 'div',
                 { style: { display: 'flex', 'flex-direction': 'column', gap: '6px', flex: '1 1 300px', 'min-width': '0' } },
                 h('p', { class: 'act-question', style: { 'font-size': '44px', 'line-height': '1.3' } }, sayOf(step)),
-                h('p', { class: 'act-text' }, `손모양: ${labelOf(step.pose)} — 로봇처럼 ${holdSec}초 동안 해 주세요.`),
+                // 유지 시간은 아래 게이지 글자("유지: 0.0 / 1.0초")에 보이므로 여기서는 손모양만
+                h('p', { class: 'act-text' }, `손모양: ${labelOf(step.pose)}`),
               ),
               countText,
             ),
-            h(
-              'div',
-              { style: HOLD_PANEL_STYLE },
-              (gaugeCard = h('div', { class: 'act-card', style: { ...HOLD_LAYER_STYLE, gap: '10px', padding: '20px 32px' } }, gauge, gaugeText)),
-              oldNotice,
-            ),
+            h('div', { class: 'act-card', style: { gap: '10px', padding: '20px 32px' } }, gauge, gaugeText),
           ),
           cam,
         ),
         h(
           'div',
           { class: 'act-foot' },
+          footText,
+          oldNotice,
           button('따라 했어요', onDone),
           button('건너뛰기', onSkip, { variant: 'secondary' }),
         ),
@@ -255,9 +241,9 @@ export function createScreen(container, poses, hand = null) {
       const shown = ratio > 0 ? Math.min(stableMs, holdMs) : 0;
       gaugeText.textContent = `유지: ${(shown / 1000).toFixed(1)} / ${(holdMs / 1000).toFixed(1)}초`;
       if (countText.textContent !== count) countText.textContent = count;
-      // 게이지 카드와 안내는 같은 칸에 겹쳐 있다. visibility 로 바꿔서 칸 높이가 변하지 않게 한다
-      gaugeCard.style.visibility = showOld ? 'hidden' : 'visible';
-      oldNotice.style.visibility = showOld ? 'visible' : 'hidden';
+      // 안내 한 줄과 미리 든 손 안내는 같은 자리에서 하나만 보인다
+      oldNotice.hidden = !showOld;
+      footText.hidden = showOld;
       if (showOld && !oldSpoken) {
         oldSpoken = true;
         speak(OLD_HAND_TEXT);
@@ -279,13 +265,57 @@ export function createScreen(container, poses, hand = null) {
       speak(method === 'skipped' ? REST_SKIPPED_VOICE : REST_DONE_TEXT);
     },
 
-    finish({ total, done, skipped, methods }) {
+    /**
+     * 회차 요약: STEP 1·2 끝 화면처럼 "오늘의 활동 기록" 카드.
+     * 동작은 보호자 앱 루틴 칸처럼 가로로 늘어놓는다: 손 그림 → 짧은 이름 → "통과!" / "건너뜀".
+     * 따라 했는지는 색만이 아니라 글자로도 보여 준다. rows: logic.finishRows 결과 (동작은 많아야 6개)
+     */
+    finish({ total, done }, rows) {
       set(
         message(FINISH_TEXT, 'good'),
-        // 다른 활동 끝 화면처럼 카드 안에 넣고, 글씨는 모두 24px(act-text)
         card(
-          h('p', { class: 'act-text' }, `동작 ${total}개 중 ${done}개를 함께 했어요${skipped ? ` (건너뜀 ${skipped}개)` : ''}.`),
-          h('p', { class: 'act-text' }, `손 인식 ${methods.detected} · 버튼 ${methods.manual} · 건너뜀 ${methods.skipped}`),
+          h('h2', { style: { 'font-size': '30px', margin: '0' } }, '오늘의 활동 기록'),
+          h('p', { class: 'act-text' }, `동작 ${total}개 중 ${done}개를 함께 했어요.`),
+          h(
+            'ol',
+            {
+              'aria-label': '동작별 기록',
+              style: {
+                'list-style': 'none',
+                margin: '0',
+                padding: '0',
+                display: 'grid',
+                'grid-template-columns': `repeat(${rows.length}, minmax(0, 1fr))`,
+                gap: '10px',
+              },
+            },
+            rows.map((r, i) =>
+              h(
+                'li',
+                {
+                  'aria-label': `${i + 1}번째 ${r.name} ${r.status}`,
+                  style: {
+                    display: 'flex',
+                    'flex-direction': 'column',
+                    'align-items': 'center',
+                    gap: '4px',
+                    padding: '12px 4px',
+                    'border-radius': '16px',
+                    background: 'var(--c-page)',
+                    'text-align': 'center',
+                    'word-break': 'keep-all',
+                  },
+                },
+                h('span', { class: 'act-art', style: r.done ? null : { opacity: '0.45' } }, handIcon(r.pose, 40)),
+                h('span', { style: { 'font-size': '22px', 'line-height': '1.3', color: 'var(--c-text-sub)' } }, r.name),
+                h(
+                  'strong',
+                  { style: { 'font-size': '24px', 'line-height': '1.3', color: r.done ? 'var(--c-ok-fg)' : 'var(--c-text-muted)' } },
+                  r.status,
+                ),
+              ),
+            ),
+          ),
         ),
       );
       speak(FINISH_TEXT);
@@ -293,8 +323,9 @@ export function createScreen(container, poses, hand = null) {
 
     /**
      * 회차 끝. onChoose 가 있으면 "다른 손운동 고르기" 버튼도 보여 준다 (루틴이 여러 개일 때).
-     * 문구는 바로 아래 버튼만 말한다. 위쪽 막대의 버튼은 시연 코스 안팎에서 달라서
-     * ("활동 기록 보기" / "다음 활동으로") 이름을 적지 않는다. STEP 4는 코스인지 모른다 (#59)
+     * STEP 1·2 끝 화면처럼 버튼만 둔다. "이번 회차가 끝났어요…" 문장은 동작 목록 카드가 들어오면서
+     * 코스 진행 중 시연 화면(1280×720)에서 버튼을 화면 밖으로 밀어서 뺐다 (2026-12-03).
+     * 위쪽 막대의 버튼은 시연 코스 안팎에서 달라서 ("활동 기록 보기" / "다음 활동으로") 여기서 말하지 않는다 (#59)
      */
     end(onAgain, onChoose) {
       // 두 버튼 중 먼저 누른 것 하나만 동작한다 (회차가 두 개 시작되지 않게)
@@ -305,13 +336,6 @@ export function createScreen(container, poses, hand = null) {
         fn();
       };
       area.append(
-        h(
-          'p',
-          {},
-          onChoose
-            ? '이번 회차가 끝났어요. 한 번 더 하거나 다른 손운동을 골라도 좋아요.'
-            : '이번 회차가 끝났어요. 한 번 더 해도 좋아요.',
-        ),
         h(
           'div',
           { class: 'row' },

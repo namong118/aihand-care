@@ -142,6 +142,32 @@ export function summarizeSteps(results) {
   };
 }
 
+// ---------- 끝 화면 동작 목록 ----------
+
+/** 손 그림 아래 짧은 이름. poses.json 의 label("주먹(바위)")은 동작 6개를 한 줄에 놓기에 길어서 줄인다 (보호자 앱과 같은 이름) */
+export const POSE_SHORT = { ROCK: '주먹', PAPER: '손 펴기', V: '브이', INDEX: '검지', THREE: '셋', FOUR: '넷', THUMB: '엄지 척' };
+
+/** 동작마다 어떻게 마쳤는지 한마디. 손 인식·버튼 모두 따라 한 것이라 같은 말 (나눈 기록은 결과 화면 "자세히" 칸) */
+export const STEP_STATUS_TEXT = { detected: '통과!', manual: '통과!', skipped: '건너뜀' };
+
+/**
+ * 끝 화면에 가로로 늘어놓을 동작 목록.
+ * steps: expandRoutine 결과 [{ pose }], results: [{ method }] (같은 순서)
+ * 반환: [{ pose, name, status, done }]  name 은 짧은 이름(모르는 손모양이면 pose 그대로), done 은 따라 했는지
+ */
+export function finishRows(steps, results) {
+  return steps.map((st, i) => {
+    const method = results[i]?.method;
+    if (!METHODS.includes(method)) throw new Error(`알 수 없는 완료 방식: ${method}`);
+    return {
+      pose: st.pose,
+      name: POSE_SHORT[st.pose] ?? st.pose,
+      status: STEP_STATUS_TEXT[method],
+      done: method !== 'skipped',
+    };
+  });
+}
+
 // ---------- 음성 안내 (#61) ----------
 // 화면과 음성이 같은 문구를 쓰도록 여기 모아 둔다. 음성 파일은 voiceLines() 의 문장으로 만든다 (npm run voice).
 // 동작 문구(routines.json 의 say)를 고쳐도 npm run voice 로 음성 파일을 다시 만든다.
