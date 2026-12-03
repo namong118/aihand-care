@@ -30,6 +30,7 @@
 2. **Windows**에서 `npm run voice`
    - 새 문장만 파일을 만들고, 쓰지 않는 파일은 지운다. 모두 다시 만들려면 `npm run voice -- --all`
 3. `npm test`: `src/ui/voice-files.test.js`가 모든 문장에 파일이 있는지 확인한다
+   - 귀로 확인: `npm run dev` → http://localhost:5173/scripts/voice-listen.html (개발용 들어 보기 페이지, 앱 빌드에는 들어가지 않음). 문장마다 ▶, 묶음마다 "모두 듣기", 어색한 문장 체크·복사
 4. 바뀐 `public/voice/`와 `src/data/voice.json`도 함께 커밋한다
 
 ## 음성

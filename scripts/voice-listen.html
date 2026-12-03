@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>음성 들어 보기 (개발용)</title>
+  <!--
+    음성 파일을 귀로 확인하는 개발용 페이지 (docs/voice.md "들어 보기").
+    npm run dev → http://localhost:5173/scripts/voice-listen.html
+    앱 빌드(npm run build)에는 들어가지 않는다. 라즈베리파이 키오스크 화면과 관계없다.
+  -->
+  <style>
+    body { font-family: 'Noto Sans CJK KR', 'Malgun Gothic', sans-serif; font-size: 20px; max-width: 1000px; margin: 24px auto; padding: 0 16px; color: #111; }
+    h1 { font-size: 30px; margin-bottom: 4px; }
+    h2 { margin-top: 36px; border-bottom: 3px solid #333; padding-bottom: 6px; display: flex; gap: 16px; align-items: center; }
+    .info { color: #555; font-size: 16px; }
+    .bar { position: sticky; top: 0; background: #fff; padding: 12px 0; border-bottom: 1px solid #ccc; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; z-index: 1; }
+    button { font-size: 18px; padding: 8px 16px; cursor: pointer; }
+    .row { display: grid; grid-template-columns: 36px 1fr auto; gap: 12px; align-items: center; padding: 10px 6px; border-bottom: 1px solid #eee; }
+    .row.playing { background: #fff6cc; }
+    .row.marked { background: #ffe3e3; }
+    .spoken { color: #555; font-size: 16px; }
+    .nofile { color: #b00; font-weight: bold; }
+    input[type='checkbox'] { width: 24px; height: 24px; }
+  </style>
+</head>
+<body>
+  <h1>음성 들어 보기</h1>
+  <p class="info" id="info"></p>
+  <p>▶ 로 한 문장씩, "모두 듣기"로 묶음을 이어서 들어요. 어색한 문장은 체크하면 이 컴퓨터에 남아요. 다 들으면 "체크한 문장 복사"로 이슈·PR에 붙여 주세요.</p>
+  <div class="bar">
+    <button id="stop">■ 멈추기</button>
+    <button id="copy">체크한 문장 복사</button>
+    <button id="clear">체크 모두 지우기</button>
+    <span id="count"></span>
+  </div>
+  <div id="list"></div>
+  <script type="module" src="./voice-listen.js"></script>
+</body>
+</html>
