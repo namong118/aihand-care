@@ -183,8 +183,11 @@ export function createScreen(container, poses, hand = null) {
       );
     },
 
+    /** 로봇 시범을 기다리는 동안 ("로봇 시범을 봐 주세요."). 글상자를 두 배쯤 높게, 글자는 가운데 (2026-12-03 B) */
     waiting(text) {
-      set(message(text, 'info'));
+      const box = message(text, 'info');
+      Object.assign(box.style, { 'min-height': '120px', display: 'flex', 'align-items': 'center', 'justify-content': 'center', 'text-align': 'center' });
+      set(box);
     },
 
     /**
@@ -274,14 +277,16 @@ export function createScreen(container, poses, hand = null) {
 
     /** 동작 사이 쉬는 시간: 어떻게 마쳤는지 + 다음 동작 안내. next 가 없으면 마지막 동작 */
     rest(method, next) {
-      set(
+      const msg =
         method === 'skipped'
           ? message(REST_SKIPPED_TEXT, 'info')
-          : message(`${REST_DONE_TEXT} (${METHOD_TEXT[method]})`, 'good'),
-        // 다른 활동처럼 카드(act-card) 안에 문장을 넣는다
-        card(
-          h('p', { class: 'act-text' }, next ? `잠깐 쉬어요. 다음 동작: ${sayOf(next)}` : '마지막 동작이었어요.'),
-        ),
+          : message(`${REST_DONE_TEXT} (${METHOD_TEXT[method]})`, 'good');
+      msg.style.textAlign = 'center';
+      set(
+        msg,
+        // 다른 활동처럼 카드(act-card) 안에 문장을 넣는다. 글자는 가운데.
+        // 다음 동작 안내("다음 동작: …")는 뺐다 (2026-12-03 B). 다음 동작 화면에서 바로 보여 준다
+        card(h('p', { class: 'act-text', style: { 'text-align': 'center' } }, next ? '잠깐 쉬어요.' : '마지막 동작이었어요.')),
       );
       // 다음 동작 문구는 다음 동작 화면에서 읽으므로 여기서는 짧게만 읽는다 (쉬는 시간 2초)
       speak(method === 'skipped' ? REST_SKIPPED_VOICE : REST_DONE_TEXT);
