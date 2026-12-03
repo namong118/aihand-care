@@ -44,6 +44,7 @@ import {
   talkTopic,
   favorites,
   rhythm,
+  rhythmText,
   reactionByDate,
   shortDate,
   REACTION_NOTE,
@@ -542,6 +543,14 @@ describe('활동 화면: 손운동 루틴·함께 해 볼 거리', () => {
       }
   });
 
+  it('손운동: 루틴 그림이 그려질 때만 "위 루틴 그림"이라고 쓴다', () => {
+    const coach = (routines) => played({ program: 'step4-coach', total: 6, done: 6, routines });
+    expect(homeIdea(coach(['basic-grip']), ROUTINES).main).toMatch(/위 루틴 그림/);
+    expect(homeIdea(coach(['basic-grip', 'nope']), ROUTINES).main).toMatch(/위 루틴 그림/);
+    for (const a of [coach(['nope']), coach(null), coach(undefined)]) expect(homeIdea(a, ROUTINES).main).not.toMatch(/루틴 그림/);
+    expect(homeIdea(coach(['basic-grip'])).main).not.toMatch(/루틴 그림/); // routines 를 안 넘기면 그림 없음
+  });
+
   it('반응 시간 글자', () => {
     expect(reactionText(1400)).toBe('1.4초');
     expect(reactionText(null)).toBe('');
@@ -612,6 +621,34 @@ describe('첫 화면: 좋아하시는 활동 · 참여 리듬 · 반응 시간',
       { program: 'step1-memory', count: 2 }, // 건너뛴 날은 세지 않고, 한 번 더 하기는 2번
       { program: 'step3-stroop', count: 0 },
     ]);
+  });
+
+  it('좋아하시는 활동: 같은 날 두 회차에서 한 번 더 해도 하루로 센다', () => {
+    const twice = [
+      course('2026-11-26', '10:00', [played({ program: 'step1-memory', total: 10, done: 9, rounds: 2 })]),
+      course('2026-11-26', '15:00', [played({ program: 'step1-memory', total: 10, done: 9, rounds: 2 })]),
+    ];
+    expect(favorites(twice, TODAY, PROGRAMS).again).toEqual([{ program: 'step1-memory', days: 1 }]);
+    expect(favorites(twice, TODAY, PROGRAMS).counts[2]).toEqual({ program: 'step1-memory', count: 4 }); // 한 횟수는 그대로
+  });
+
+  it('참여 리듬 오전/오후: 가장 많은 요일의 회차만 보고, 같으면 null', () => {
+    const p = [played({ program: 'step2-rps', total: 5, done: 5 })];
+    // 목요일은 늘 오후, 다른 요일 오전이 더 많아도 "목요일 오후"
+    const thuPm = [course('2026-11-26', '15:00', p), course('2026-11-19', '15:00', p), course('2026-11-24', '09:00', p), course('2026-11-23', '09:00', p), course('2026-11-22', '09:00', p)];
+    expect(rhythm(thuPm, TODAY)).toMatchObject({ top: ['목'], when: '오후' });
+    expect(rhythm([course('2026-11-26', '09:00', p), course('2026-11-19', '15:00', p)], TODAY).when).toBe(null);
+  });
+
+  it('참여 리듬 한 줄: 지난 일로 말하고, "주로"는 2번 이상일 때만, 요일이 많으면 늘어놓지 않는다', () => {
+    const r = (byDow, top, when) => rhythmText({ byDow, top, when });
+    expect(r([0, 0, 0, 0, 2, 0, 1], ['목'], '오전')).toBe('주로 목요일 오전에 함께하셨어요.');
+    expect(r([0, 0, 0, 0, 1, 0, 0], ['목'], '오후')).toBe('목요일 오후에 함께하셨어요.'); // 1회차뿐
+    expect(r([0, 1, 0, 1, 0, 0, 0], ['월', '수'], null)).toBe('월·수요일에 함께하셨어요.');
+    expect(r([1, 1, 1, 1, 1, 1, 1], ['일', '월', '화', '수', '목', '금', '토'], null)).toBe('여러 요일에 고르게 함께하셨어요.');
+    expect(r([2, 2, 2, 2, 0, 0, 0], ['일', '월', '화', '수'], '오전')).toBe('여러 요일에 고르게, 오전에 많이 함께하셨어요.');
+    expect(r([0, 0, 0, 0, 0, 0, 0], [], null)).toBe('최근 8주 기록이 아직 없어요.');
+    expect(rhythmText(rhythm(demoSummaries(TODAY), TODAY))).not.toMatch(/하세요/);
   });
 
   it('참여 리듬: 최근 8주 요일별 회차 수, 가장 많은 요일, 오전/오후, 평균 분', () => {

@@ -404,14 +404,18 @@ export function activityColumns(activity) {
  * 함께 해 볼 거리 (활동 화면 아래): 집에서 보호자와 해 볼 수 있는 비슷한 놀이 { main, how }.
  * 효과·향상 같은 말은 쓰지 않는다. 건너뜀·함께 확인이 있거나 다 완료하지 않았으면 조금 쉽게("천천히") 바꾸는 정도만.
  * 건너뛴 개수 같은 숫자는 위 숫자 칸에 있어서 다시 쓰지 않는다
+ * 손운동은 루틴 그림이 그려질 때만(아는 루틴 id 가 하나라도 있을 때) "위 루틴 그림"이라고 쓴다.
+ * routines 가 없는 예전 요약이나 모르는 루틴 id 뿐이면 루틴 칸이 안 그려지므로 그림 없이 말한다
  */
-export function homeIdea(activity) {
+export function homeIdea(activity, routines = []) {
   const easy = (activity.skipped ?? 0) > 0 || (activity.outcomes?.shown ?? 0) > 0 || (activity.done ?? 0) < (activity.total ?? 0);
   switch (activity.program) {
-    case 'step4-coach':
+    case 'step4-coach': {
+      const look = (activity.routines ?? []).some((id) => findRoutine(id, routines)) ? '위 루틴 그림을 보면서' : '주먹 쥐기, 손 펴기 같은 손모양을';
       return easy
-        ? { main: '위 루틴 그림을 보면서, 건너뛴 동작까지 집에서 천천히 함께 해 보세요.', how: '보호자가 먼저 손모양을 보여 드리면 따라 하시기 쉬워요.' }
-        : { main: '위 루틴 그림을 보면서 집에서 함께 손을 움직여 보세요.', how: '통화하면서 "주먹 쥐고, 활짝 펴고"를 같이 해 보셔도 좋아요.' };
+        ? { main: `${look}, 건너뛴 동작까지 집에서 천천히 함께 해 보세요.`, how: '보호자가 먼저 손모양을 보여 드리면 따라 하시기 쉬워요.' }
+        : { main: `${look} 집에서 함께 손을 움직여 보세요.`, how: '통화하면서 "주먹 쥐고, 활짝 펴고"를 같이 해 보셔도 좋아요.' };
+    }
     case 'step2-rps':
       return {
         main: `집에서 "져 주세요" 가위바위보를 ${easy ? '천천히 ' : ''}해 보세요.`,
@@ -503,13 +507,14 @@ function within(summaries, today, days) {
 /**
  * 좋아하시는 활동 (최근 한 달): { again, counts }
  *   again:  스스로 "한 번 더 하기"를 고른 날 수가 많은 활동부터 [{ program, days }] (0인 활동은 뺌)
+ *           같은 날 여러 회차에서 골라도 하루로 센다 (회차 수가 아니라 날 수)
  *   counts: 활동별 한 횟수 ("한 번 더 하기" 포함, rounds 합), programs 순서 그대로 [{ program, count }]
  *           (많은 순으로 바꾸지 않는다: 색과 자리가 활동을 따라가게)
  */
 export function favorites(summaries, today, programs, days = 30) {
   const recent = within(summaries, today, days);
   const again = programs
-    .map((program) => ({ program, days: recent.filter((s) => (s.activities ?? []).some((a) => a.program === program && a.rounds > 1)).length }))
+    .map((program) => ({ program, days: new Set(recent.filter((s) => (s.activities ?? []).some((a) => a.program === program && a.rounds > 1)).map((s) => s.date)).size }))
     .filter((x) => x.days > 0)
     .sort((a, b) => b.days - a.days);
   const counts = programs.map((program) => ({
@@ -521,30 +526,49 @@ export function favorites(summaries, today, programs, days = 30) {
 
 /**
  * 참여 리듬 (최근 8주): { byDow, top, when, avgMinutes, total }
- *   byDow: 요일별 회차 수 [일, 월, …, 토] / top: 가장 많은 요일 글자들 ['목'] / when: '오전' | '오후'
+ *   byDow: 요일별 회차 수 [일, 월, …, 토] / top: 가장 많은 요일 글자들 ['목']
+ *   when: top 요일에 한 회차만 보고 '오전' | '오후'. 오전·오후가 같거나 시각을 모르면 null
  *   연속 기록(스트릭)·"오래 안 하셨어요" 같은 말은 만들지 않는다 (6-2)
  */
 export function rhythm(summaries, today, days = 56) {
   const recent = within(summaries, today, days);
   const byDow = Array(7).fill(0);
+  const dows = recent.map((s) => {
+    const [y, m, d] = s.date.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  });
+  for (const i of dows) byDow[i] += 1;
+  const max = Math.max(...byDow);
+  const top = max > 0 ? byDow.map((n, i) => (n === max ? DOW[i] : null)).filter(Boolean) : [];
   let am = 0;
   let pm = 0;
   let minutes = 0;
   let timed = 0;
-  for (const s of recent) {
-    const [y, m, d] = s.date.split('-').map(Number);
-    byDow[new Date(Date.UTC(y, m - 1, d)).getUTCDay()] += 1;
+  recent.forEach((s, k) => {
     const hour = seoulHour(s.startedAt);
-    if (hour !== null) hour < 12 ? (am += 1) : (pm += 1);
+    if (hour !== null && byDow[dows[k]] === max) hour < 12 ? (am += 1) : (pm += 1);
     const min = durationMinutes(s);
     if (min) {
       minutes += min;
       timed += 1;
     }
-  }
-  const max = Math.max(...byDow);
-  const top = max > 0 ? byDow.map((n, i) => (n === max ? DOW[i] : null)).filter(Boolean) : [];
-  return { byDow, top, when: am >= pm ? '오전' : '오후', avgMinutes: timed ? Math.round(minutes / timed) : null, total: recent.length };
+  });
+  const when = am > pm ? '오전' : pm > am ? '오후' : null;
+  return { byDow, top, when, avgMinutes: timed ? Math.round(minutes / timed) : null, total: recent.length };
+}
+
+/**
+ * 참여 리듬 한 줄. 지난 일을 그대로 말한다 ("함께하세요" 같은 권유 아님).
+ *   - "주로"는 가장 많은 요일에 2번 이상 했을 때만 (1회차뿐이거나 요일마다 한 번씩이면 빼기)
+ *   - 가장 많은 요일이 넷 이상이면 요일을 늘어놓지 않고 "여러 요일에 고르게"
+ *   - 오전·오후를 정할 수 없으면(when = null) 빼기
+ */
+export function rhythmText({ byDow, top, when }) {
+  if (!top.length) return '최근 8주 기록이 아직 없어요.';
+  const time = when ? ` ${when}에` : '에';
+  if (top.length >= 4) return when ? `여러 요일에 고르게, ${when}에 많이 함께하셨어요.` : '여러 요일에 고르게 함께하셨어요.';
+  const often = Math.max(...byDow) >= 2 ? '주로 ' : '';
+  return `${often}${top.join('·')}요일${time} 함께하셨어요.`;
 }
 
 /**
